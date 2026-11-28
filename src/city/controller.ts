@@ -1,6 +1,15 @@
 import type { Target } from "./tasks";
 import { MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { createWorld, crossroads, extent, spawn } from "./world";
+import { createWorld } from "./world";
+import { generateCity, contains, canStand } from "./layout";
+
+// Module lifetime is one page load, including leaving and re-entering the challenge.
+const seed =
+  new URLSearchParams(location.search).get("seed") ??
+  crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+const city = generateCity(seed);
+const { spawn } = city;
+const junction = city.junctions.find((n) => n.id === city.route.junction)!;
 export type Motion = "forward" | "backward" | "left" | "right";
 export function enterStreet(
   canvas: HTMLCanvasElement,
@@ -19,7 +28,7 @@ export function enterStreet(
   const scene = new Scene(),
     camera = new PerspectiveCamera(67, 1, 0.06, 140);
   camera.rotation.order = "YXZ";
-  camera.rotation.x = 0.06;
+  camera.rotation.set(0.06, spawn.yaw, 0, "YXZ");
   camera.position.set(spawn.x, 1.68, spawn.z);
   let frame = 0,
     last = 0,
@@ -29,7 +38,7 @@ export function enterStreet(
     px = 0,
     py = 0;
   const held = new Map<string, Motion>();
-  const world = createWorld(scene, invalidate);
+  const world = createWorld(scene, city);
   function invalidate() {
     if (!disposed && !frame && !document.hidden)
       frame = requestAnimationFrame(draw);
@@ -39,17 +48,8 @@ export function enterStreet(
     dragId = null;
     last = 0;
   }
-  function canStand(x: number, z: number) {
-    const r = 0.29;
-    return (
-      Math.abs(x) < extent.x &&
-      Math.abs(z) < extent.z &&
-      !world.solids.some(
-        (b) => Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r,
-      )
-    );
-  }
   const trace = new URLSearchParams(location.search).has("check");
+  if (trace) canvas.dataset.city = JSON.stringify(city);
   function draw(now: number) {
     frame = 0;
     const dt = last ? Math.min((now - last) / 1000, 0.08) : 0;
@@ -64,19 +64,19 @@ export function enterStreet(
       prevZ = p.z;
     const nx = p.x - Math.sin(camera.rotation.y) * walk * dt * 3.4,
       nz = p.z - Math.cos(camera.rotation.y) * walk * dt * 3.4;
-    if (canStand(nx, p.z)) p.x = nx;
-    if (canStand(p.x, nz)) p.z = nz;
+    if (canStand(city, nx, p.z)) p.x = nx;
+    if (canStand(city, p.x, nz)) p.z = nz;
     const goal = target;
     if (
       goal &&
       (goal === "crossroads"
-        ? Math.abs(p.x) <= crossroads.halfWidth &&
-          p.z >= crossroads.north &&
-          p.z <= crossroads.south
-        : world.places.some(
-            (place) =>
-              place.targets.includes(goal) &&
-              Math.hypot(p.x - place.x, p.z - place.z) < 1.75,
+        ? contains(junction.bounds, p.x, p.z)
+        : city.buildings.some(
+            (b) =>
+              (goal === "routeBookshop"
+                ? b.id === city.route.bookshop
+                : b.shop === goal) &&
+              Math.hypot(p.x - b.entrance.x, p.z - b.entrance.z) < 1.75,
           ))
     ) {
       target = null;
@@ -90,6 +90,8 @@ export function enterStreet(
         yaw: camera.rotation.y,
         pitch: camera.rotation.x,
         calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        textures: renderer.info.memory.textures,
       });
     if (turn || p.x !== prevX || p.z !== prevZ || (dt === 0 && walk))
       invalidate();
@@ -177,7 +179,7 @@ export function enterStreet(
       if (reset) {
         clear();
         camera.position.set(spawn.x, 1.68, spawn.z);
-        camera.rotation.set(0.06, 0, 0, "YXZ");
+        camera.rotation.set(0.06, spawn.yaw, 0, "YXZ");
       }
       invalidate();
     },

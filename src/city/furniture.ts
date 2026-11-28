@@ -1,6 +1,9 @@
 import * as T from "three";
 import type { Batches } from "./batches";
-export function placeStreetFurniture(batch: Batches) {
+export function placeStreetFurniture(
+  batch: Batches,
+  sites: { x: number; z: number; dx: number; dz: number }[],
+) {
   const { ball, rod, geo, material, palette, add, box } = batch;
   // One repeatable leaf texture gives each crown detail without individual leaf meshes.
   const leaves = document.createElement("canvas");
@@ -47,7 +50,7 @@ export function placeStreetFurniture(batch: Batches) {
         0,
         -side * 0.43,
       );
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 10; i++) {
       const a = i * 2.4;
       add(
         ball,
@@ -85,10 +88,9 @@ export function placeStreetFurniture(batch: Batches) {
     box(x, 0.99, z + 0.16, 0.14, 0.07, 0.26, dark);
     box(x, 1.07, z - 0.4, 0.38, 0.06, 0.06, dark);
   }
-  for (const side of [-1, 1])
-    for (const z of [-25, 1, 14, 27]) {
-      tree(side * 4.85, z + (side === 1 ? 1.8 : 0));
-      lamp(side * 4.55, z + 4);
-      bicycle(side * 5.25, z + 2);
-    }
+  for (const [i, { x, z, dx, dz }] of sites.entries()) {
+    if (i % 3 !== 0) tree(x, z);
+    lamp(x + dx * 4, z + dz * 4);
+    if (i % 2 === 0) bicycle(x + dx * 2, z + dz * 2);
+  }
 }

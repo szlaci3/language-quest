@@ -1,11 +1,6 @@
 export type Shop =
   "bakery" | "florist" | "bookshop" | "cafe" | "bikes" | "studio";
-export type Target = Shop | "crossroads" | "westBookshop";
-export interface Place {
-  x: number;
-  z: number;
-  targets: Target[];
-}
+export type Target = Shop | "crossroads" | "routeBookshop";
 interface Task {
   title: string;
   steps: { dutch: string; english: string; target: Target }[];
@@ -45,7 +40,7 @@ export const tasks: Task[] = [
       {
         dutch: "Sla linksaf en loop naar de boekhandel in de zijstraat.",
         english: "Turn left and walk to the bookshop on the side street.",
-        target: "westBookshop",
+        target: "routeBookshop",
       },
     ],
     feedback: "You followed the left turn to the bookshop.",

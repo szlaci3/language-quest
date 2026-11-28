@@ -1,17 +1,16 @@
-import type { Place, Target } from "./tasks";
 import * as T from "three";
-import { createFacade, facades } from "./facades";
+import { createFacade, bricks, tenants } from "./facades";
+import type { Building } from "./layout";
+import type { Shop } from "./tasks";
 import type { Batches } from "./batches";
-export type Footprint = { x: number; z: number; hx: number; hz: number };
-export function createBuilder(
-  batch: Batches,
-  solids: Footprint[],
-  places: Place[],
-  invalidate: () => void,
-) {
+export function createBuilder(batch: Batches) {
   const { cube, pane, add, geo, material, palette } = batch;
-  const front = facades.map((f) =>
-    material("white", createFacade(f, invalidate)),
+  const front = bricks.map((_, i) => material("white", createFacade(i)));
+  const shops = new Map(
+    Object.keys(tenants).map((key) => [
+      key as Shop,
+      material("white", createFacade(0, key as Shop)),
+    ]),
   );
   const roofShape = new T.Shape();
   roofShape.moveTo(-0.5, 0);
@@ -21,21 +20,35 @@ export function createBuilder(
   const pitched = geo(
     new T.ExtrudeGeometry(roofShape, { depth: 1, bevelEnabled: false }),
   );
-  function building(
-    x: number,
-    z: number,
-    yaw: number,
-    width: number,
-    height: number,
-    depth: number,
-    id: number,
-    stepped: boolean,
-    cornerFace: -1 | 0 | 1 = 0,
-    landmark?: Target,
-  ) {
-    const f = facades[id],
-      s = Math.sin(yaw),
-      c = Math.cos(yaw);
+  const bellShape = new T.Shape();
+  bellShape.moveTo(-0.5, 0);
+  bellShape.lineTo(0.5, 0);
+  bellShape.bezierCurveTo(0.46, 0.28, 0.2, 0.22, 0.2, 0.74);
+  bellShape.quadraticCurveTo(0.18, 1.05, 0, 1.05);
+  bellShape.quadraticCurveTo(-0.18, 1.05, -0.2, 0.74);
+  bellShape.bezierCurveTo(-0.2, 0.22, -0.46, 0.28, -0.5, 0);
+  const bell = geo(
+    new T.ExtrudeGeometry(bellShape, {
+      depth: 1,
+      curveSegments: 5,
+      bevelEnabled: false,
+    }),
+  );
+  function building({
+    x,
+    z,
+    yaw,
+    width,
+    height,
+    depth,
+    style,
+    roof,
+    corner,
+    shop,
+  }: Building) {
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw),
+      brick = bricks[style];
     function part(
       g: T.BufferGeometry,
       lx: number,
@@ -60,19 +73,7 @@ export function createBuilder(
         m,
       );
     }
-    const targets = landmark ? [f.shop, landmark] : [f.shop];
-    places.push({
-      x: x + s * (depth / 2 + 1.2),
-      z: z + c * (depth / 2 + 1.2),
-      targets,
-    });
-    solids.push({
-      x,
-      z,
-      hx: (Math.abs(c) * width + Math.abs(s) * depth) / 2,
-      hz: (Math.abs(s) * width + Math.abs(c) * depth) / 2,
-    });
-    part(cube, 0, height / 2, 0, width, height, depth, f.brick);
+    part(cube, 0, height / 2, 0, width, height, depth, brick);
     part(
       pane,
       0,
@@ -82,22 +83,46 @@ export function createBuilder(
       height,
       1,
       "white",
-      front[id],
+      front[style],
     );
-    part(pitched, 0, height, -depth / 2, width, 2.6, depth, "#635952");
-    part(cube, 0, height, depth / 2, width + 0.16, 0.19, 0.32, "#d9c8ac");
-    for (let i = 0; i < (stepped ? 4 : 1); i++) {
-      const w = width * (0.82 - i * 0.18);
+    if (roof !== 2)
+      part(
+        pitched,
+        0,
+        height,
+        -depth / 2,
+        width,
+        2.6,
+        depth,
+        ["#635952", "#71584e", "#5a625f"][style % 3],
+      );
+    if (roof === 3) {
+      part(bell, 0, height, depth / 2, width, 2.85, 0.22, brick);
       part(
         cube,
         0,
-        height + 0.29 + i * 0.54,
-        depth / 2,
-        w,
-        0.58,
-        0.26,
-        f.brick,
+        height + 0.9,
+        depth / 2 + 0.24,
+        0.62,
+        0.85,
+        0.12,
+        "#c9b798",
       );
+      part(
+        cube,
+        0,
+        height + 0.9,
+        depth / 2 + 0.32,
+        0.42,
+        0.65,
+        0.06,
+        "#536566",
+      );
+    }
+    part(cube, 0, height, depth / 2, width + 0.16, 0.19, 0.32, "#d9c8ac");
+    for (let i = 0; i < (roof === 0 ? 4 : roof === 1 ? 1 : 0); i++) {
+      const w = width * (0.82 - i * 0.18);
+      part(cube, 0, height + 0.29 + i * 0.54, depth / 2, w, 0.58, 0.26, brick);
       part(
         cube,
         0,
@@ -112,29 +137,51 @@ export function createBuilder(
     part(
       cube,
       width * 0.28,
-      height + 1.9,
+      height + (roof === 2 ? 1 : 1.9),
       -depth * 0.25,
       0.58,
       2,
       0.64,
       "#925d49",
     );
-    if (cornerFace) {
-      const side = cornerFace;
-      places.push({ x, z: z + side * (width / 2 + 1.2), targets });
+    if (roof === 2)
+      part(
+        cube,
+        0,
+        height + 0.18,
+        0,
+        width + 0.22,
+        0.36,
+        depth + 0.2,
+        "#726351",
+      );
+    if (corner) {
       add(
         pane,
-        x,
+        x + corner * c * (width / 2 + 0.012),
         height / 2,
-        z + side * (width / 2 + 0.012),
+        z - corner * s * (width / 2 + 0.012),
         depth,
         height,
         1,
         "white",
-        side > 0 ? 0 : Math.PI,
-        front[id],
+        yaw + (corner * Math.PI) / 2,
+        front[style],
       );
     }
+    if (!shop) return;
+    const ground = (height * 274) / 768;
+    part(
+      pane,
+      0,
+      ground / 2,
+      depth / 2 + 0.026,
+      width,
+      ground,
+      1,
+      "white",
+      shops.get(shop),
+    );
     // Projecting shop canopy with a striped valance.
     for (let stripe = 0; stripe < 12; stripe++) {
       const sw = (width - 0.45) / 12;
@@ -146,7 +193,7 @@ export function createBuilder(
         sw,
         0.19,
         0.88,
-        stripe % 2 ? "#ede0c4" : f.wood,
+        stripe % 2 ? "#ede0c4" : tenants[shop].wood,
       );
     }
   }

@@ -1,31 +1,14 @@
-import type { Place } from "./tasks";
 import { placeClockTower } from "./clockTower";
 import { placeStreetFurniture } from "./furniture";
 import * as T from "three";
 import { brickwork } from "./facades";
 import { createBatches } from "./batches";
-import { createBuilder, type Footprint } from "./buildings";
-
-export const spawn = { x: 0, z: 16 };
-export const extent = { x: 32, z: 34 };
-// The main street rows frame the intersection, including the corner sidewalks.
-const rowOffset = 11;
-const buildingDepth = 8;
-const frontage = 6.7;
-const northCorner = -20.5;
-const southCorner = -3;
-export const crossroads = {
-  halfWidth: rowOffset - buildingDepth / 2,
-  north: northCorner + frontage / 2,
-  south: southCorner - frontage / 2,
-};
-
-export function createWorld(scene: T.Scene, invalidate: () => void) {
-  const solids: Footprint[] = [];
-  const places: Place[] = [];
+import { createBuilder } from "./buildings";
+import { halfStreet, type CityLayout } from "./layout";
+export function createWorld(scene: T.Scene, city: CityLayout) {
   const batch = createBatches(scene);
-  const { pane, material, add, box } = batch;
-  const building = createBuilder(batch, solids, places, invalidate);
+  const { pane, material, add, box, cube, palette } = batch;
+  const building = createBuilder(batch);
   function surface(
     w: number,
     h: number,
@@ -45,117 +28,117 @@ export function createWorld(scene: T.Scene, invalidate: () => void) {
   }
   add(
     pane,
-    0,
+    -8,
     -0.01,
-    0,
-    110,
-    110,
+    -15,
+    208,
+    180,
     1,
     "white",
     0,
-    surface(110, 110, "#95867b", 34, 17),
+    surface(208, 180, "#95867b", 34, 17),
     -Math.PI / 2,
   );
-  function sidewalk(
-    x: number,
-    z: number,
-    w: number,
-    d: number,
-    paving: T.Material,
-  ) {
-    box(x, 0.06, z, w, 0.12, d, "#b9afa2");
-    add(pane, x, 0.124, z, w, d, 1, "white", 0, paving, -Math.PI / 2);
-  }
-  for (const [z, d] of [
-    [11.5, 38],
-    [-28, 22],
-  ]) {
-    const paving = surface(40, d, "#ae9b89", 62, 32);
-    for (const side of [-1, 1]) sidewalk(side * 24, z, 40, d, paving);
-  }
-  for (const side of [-1, 1]) {
-    for (const [i, z] of [
-      -34,
-      -27,
-      northCorner,
-      southCorner,
-      4,
-      11,
-      18,
-      25,
-      32,
-    ].entries()) {
-      const id =
-        side === 1 && z === southCorner
-          ? 2
-          : [0, 1, 3, 4, 5][(i + (side === 1 ? 2 : 0)) % 5];
-      building(
-        side * rowOffset,
-        z,
-        (-side * Math.PI) / 2,
-        frontage,
-        9.6 + ((i * 3 + side + 2) % 5) * 0.62,
-        buildingDepth,
-        id,
-        i % 3 !== 1,
-        z === southCorner ? -1 : z === northCorner ? 1 : 0,
-      );
+  const paving = surface(2, 2, "#ae9b89", 62, 32);
+  const furniture = [];
+  for (const e of city.streets) {
+    const a = city.junctions.find((n) => n.id === e.from)!;
+    const span = e.length - 2 * halfStreet,
+      count = Math.ceil(span / 2),
+      tile = span / count;
+    for (const side of [-1, 1]) {
+      const mid = e.length / 2,
+        s = side * (halfStreet - 1);
+      const x = a.x + mid * e.dx + s * e.dz,
+        z = a.z + mid * e.dz - s * e.dx;
+      box(x, 0.06, z, e.dx ? span : 2, 0.12, e.dz ? span : 2, "#b9afa2");
+      for (let i = 0; i < count; i++) {
+        const t = halfStreet + (i + 0.5) * tile;
+        add(
+          pane,
+          a.x + t * e.dx + s * e.dz,
+          0.124,
+          a.z + t * e.dz - s * e.dx,
+          e.dx ? tile : 2,
+          e.dz ? tile : 2,
+          1,
+          "white",
+          0,
+          paving,
+          -Math.PI / 2,
+        );
+      }
     }
-    for (const x of [-31, -24, -17, 17, 24, 31]) {
-      const westBookshop = side === 1 && x === -17;
-      building(
-        x,
-        side === 1 ? -3 : -21,
-        side === 1 ? Math.PI : 0,
-        6.75,
-        10.5 + (Math.abs(x) % 3),
-        8,
-        westBookshop ? 1 : Math.abs(x) % 2 ? 3 : 0,
-        true,
-        0,
-        westBookshop ? "westBookshop" : undefined,
-      );
+    const t = e.length * 0.43;
+    furniture.push({
+      x: a.x + e.dx * t + e.dz * 4.4,
+      z: a.z + e.dz * t - e.dx * 4.4,
+      dx: e.dx,
+      dz: e.dz,
+    });
+  }
+  for (const b of city.buildings) building(b);
+  placeStreetFurniture(batch, furniture);
+  for (const landmark of city.landmarks) {
+    const { x, z } = landmark,
+      base = city.buildings.find((b) => b.id === landmark.building)!.height;
+    if (landmark.id === "klokkentoren") {
+      placeClockTower(batch, x, z, base);
+      continue;
+    }
+    if (landmark.id === "molen") {
+      add(batch.rod, x, base + 3, z, 3, 6, 3, "#865e47");
+      add(batch.ball, x, base + 6, z, 1.8, 1.6, 1.8, "#51594d");
+      for (let i = 0; i < 4; i++) {
+        const angle = (i * Math.PI) / 2 + 0.45;
+        for (const [radius, w, h, color] of [
+          [2.2, 0.15, 4.4, "#624a37"],
+          [3.1, 0.66, 2.4, "#d8c6a0"],
+        ] as const)
+          add(
+            cube,
+            x - Math.sin(angle) * radius,
+            base + 5 + Math.cos(angle) * radius,
+            z + 1.84,
+            w,
+            h,
+            0.13,
+            color,
+            0,
+            palette,
+            0,
+            angle,
+          );
+      }
+    } else {
+      for (const dx of [-1.5, 1.5])
+        for (const dz of [-1.5, 1.5])
+          add(batch.rod, x + dx, base + 2, z + dz, 0.34, 4, 0.34, "#dacead");
+      box(x, base + 4, z, 4.4, 0.3, 4.4, "#566e61");
+      add(batch.ball, x, base + 4.3, z, 2.4, 2.1, 2.4, "#6d8a7d");
+      add(batch.rod, x, base + 6.6, z, 0.14, 0.8, 0.14, "#bc9a57");
     }
   }
-  // End vistas enclose the pedestrian district beyond the playable boundary.
-  for (const side of [-1, 1])
-    for (const x of [-7, 0, 7])
-      building(
-        x,
-        side * 38,
-        side === 1 ? Math.PI : 0,
-        6.85,
-        11,
-        7,
-        Math.abs(x) % 2 ? 1 : 5,
-        true,
-      );
-  for (const side of [-1, 1])
-    building(side * 35, -12, (-side * Math.PI) / 2, 11, 11.5, 8, 0, true);
-  placeStreetFurniture(batch);
-  placeClockTower(batch);
   batch.flush();
   scene.background = new T.Color("#bcdae0");
   scene.fog = new T.FogExp2("#ccdad3", 0.013);
   scene.add(new T.HemisphereLight("#fff7e4", "#b0afa5", 1.85));
   const sun = new T.DirectionalLight("#fff1d6", 1.85);
-  sun.position.set(-22, 43, 24);
+  sun.position.set(-51, 104, 53);
   scene.add(sun);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -39,
-    right: 39,
-    top: 43,
-    bottom: -43,
+    left: -94,
+    right: 94,
+    top: 96,
+    bottom: -96,
     near: 0.5,
-    far: 105,
+    far: 235,
   });
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.025;
   return {
-    solids,
-    places,
     dispose() {
       sun.shadow.dispose();
       batch.dispose();

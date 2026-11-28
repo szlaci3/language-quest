@@ -10,91 +10,63 @@ module.exports = async ({ page, dir, checkRenderer, report }) => {
   await page.locator(".cover img").evaluate((img) => img.decode());
   await page.screenshot({ path: path.join(dir, "journal.png") });
   await page.getByRole("link", { name: "Start challenge" }).click();
-  const canvas = page.getByLabel("Amsterdam street");
-  await page.waitForFunction(
-    () => document.querySelector("canvas")?.dataset.pose,
-  );
-  const pose = () => canvas.evaluate((el) => JSON.parse(el.dataset.pose));
-  async function until(predicate, arg) {
-    await page.waitForFunction(predicate, arg, { timeout: 30000 });
-  }
-  async function move(key, predicate, arg) {
-    await page.keyboard.down(key);
-    try {
-      await until(predicate, arg);
-    } finally {
-      await page.keyboard.up(key);
-    }
-  }
+  const { city, canvas, pose, face, visit, reset } =
+    await require("./street-driver.cjs")(page);
   report.graphics = await checkRenderer(canvas);
+  const start = await pose();
   await page.screenshot({ path: path.join(dir, "street.png") });
+  async function turnPast(yaw) {
+    await page.waitForFunction(
+      (y) => JSON.parse(document.querySelector("canvas").dataset.pose).yaw < y,
+      yaw,
+    );
+  }
   await page.keyboard.down("ArrowRight");
-  await until(
-    () => JSON.parse(document.querySelector("canvas").dataset.pose).yaw < -0.14,
-  );
+  await turnPast(start.yaw - 0.14);
   const mid = await pose();
-  await until(
-    (y) =>
-      JSON.parse(document.querySelector("canvas").dataset.pose).yaw < y - 0.16,
-    mid.yaw,
-  );
+  await turnPast(mid.yaw - 0.16);
   await page.keyboard.up("ArrowRight");
   const stopped = await pose();
-  assert(stopped.yaw < mid.yaw && stopped.yaw > -1.5);
   await page.waitForTimeout(220);
   assert.equal((await pose()).yaw, stopped.yaw);
-  await move(
-    "w",
-    () => JSON.parse(document.querySelector("canvas").dataset.pose).z < 15,
-  );
-  const angled = await pose();
-  assert(angled.x > 0.1);
-  await move(
-    "s",
-    (z) =>
-      JSON.parse(document.querySelector("canvas").dataset.pose).z > z + 0.45,
-    angled.z,
-  );
-  assert((await pose()).x < angled.x);
-  report.turn = { mid, stopped, angled };
-  // Use the same drag as a player to restore a north-facing view.
-  async function lookAt(yaw, dy = 0) {
-    const current = await pose();
-    const x = 260,
-      y = 340;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + (current.yaw - yaw) / 0.004, y + dy);
-    await page.mouse.up();
+  for (const key of ["w", "s"]) {
+    const p = await pose();
+    await page.keyboard.down(key);
+    await page.waitForFunction((p) => {
+      const q = JSON.parse(document.querySelector("canvas").dataset.pose);
+      return Math.hypot(q.x - p.x, q.z - p.z) > 0.8;
+    }, p);
+    await page.keyboard.up(key);
+    const q = await pose();
+    assert(
+      ((p.x - q.x) * Math.sin(stopped.yaw) +
+        (p.z - q.z) * Math.cos(stopped.yaw)) *
+        (key === "w" ? 1 : -1) >
+        0.79,
+    );
   }
-  await lookAt(0, -25);
-  await until(
-    () =>
-      JSON.parse(document.querySelector("canvas").dataset.pose).pitch > 0.07,
-  );
-  await lookAt(0, 25);
-  await page.getByRole("button", { name: "Show English hint" }).click();
-  await page.getByText("Go to the bakery.", { exact: true }).waitFor();
-  await move(
-    "w",
-    () => JSON.parse(document.querySelector("canvas").dataset.pose).z <= -2.9,
-  );
-  await lookAt(-Math.PI / 2);
-  await page.keyboard.down("w");
+  report.turn = { mid, stopped };
+  await face(city.spawn.yaw, -24);
+  assert((await pose()).pitch > start.pitch);
+  const bakery = city.buildings.find((b) => b.shop === "bakery");
+  await visit(bakery, city.spawn.street);
   await page.getByText("Goed gedaan!").waitFor();
-  await until(
-    () => JSON.parse(document.querySelector("canvas").dataset.pose).x > 6.4,
-  );
+  await face(bakery.yaw);
+  await page.keyboard.down("w");
+  await page.waitForFunction((b) => {
+    const p = JSON.parse(document.querySelector("canvas").dataset.pose);
+    return Math.hypot(b.x - p.x, b.z - p.z) < b.depth / 2 + 0.7;
+  }, bakery);
   await page.waitForTimeout(550);
   const wall = await pose();
   await page.waitForTimeout(550);
   await page.keyboard.up("w");
-  assert(wall.x < 6.72 && Math.abs((await pose()).x - wall.x) < 0.02);
+  const q = await pose();
+  assert(Math.hypot(q.x - wall.x, q.z - wall.z) < 0.1);
+  assert(Math.hypot(q.x - bakery.x, q.z - bakery.z) > bakery.depth / 2);
   report.wall = wall;
   await page.getByRole("button", { name: "Walk again" }).click();
-  await until(
-    () => JSON.parse(document.querySelector("canvas").dataset.pose).z === 16,
-  );
+  await reset();
   const forwardButton = await page
     .getByRole("button", { name: "forward", exact: true })
     .boundingBox();
@@ -103,9 +75,10 @@ module.exports = async ({ page, dir, checkRenderer, report }) => {
     forwardButton.y + forwardButton.height / 2,
   );
   await page.mouse.down();
-  await until(
-    () => JSON.parse(document.querySelector("canvas").dataset.pose).z < 15.7,
-  );
+  await page.waitForFunction((s) => {
+    const q = JSON.parse(document.querySelector("canvas").dataset.pose);
+    return Math.hypot(q.x - s.x, q.z - s.z) > 0.3;
+  }, city.spawn);
   await page.mouse.up();
   await page.getByRole("link", { name: "Field journal" }).click();
   await page.getByRole("heading", { name: "Where to next?" }).waitFor();

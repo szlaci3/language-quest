@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "validate:city": "node --experimental-strip-types tests/layout.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

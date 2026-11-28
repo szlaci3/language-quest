@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { generateCity, canStand, contains } from "../src/city/layout.ts";
+import { tasks } from "../src/city/tasks.ts";
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const starts = new Set(),
+  bakeryLots = new Set(),
+  bookLots = new Set(),
+  skins = new Map(),
+  tenants = new Map();
+const network = generateCity("reference");
+let longestFirstTask = 0;
+function check(seed) {
+  const city = generateCity(seed);
+  const { junctions, streets, spawn, buildings, landmarks } = city;
+  const node = (id) => junctions.find((n) => n.id === id);
+  const shop = (id) => buildings.find((b) => b.id === id);
+  assert.equal(new Set(buildings.map((b) => b.id)).size, buildings.length);
+  assert.equal(new Set(landmarks.map((l) => l.junction)).size, 3);
+  assert.equal(streets, network.streets);
+  const start = landmarks.find((l) => l.id === spawn.landmark);
+  starts.add(start.id);
+  assert(distance(spawn, start) < 18);
+  // Flood the actual street graph, checking the centerline against collision geometry.
+  const visited = new Set([start.junction]),
+    queue = [start.junction];
+  for (const id of queue) {
+    const n = node(id);
+    for (const edgeId of n.streets) {
+      const edge = streets.find((e) => e.id === edgeId);
+      const next = node(edge.from === id ? edge.to : edge.from);
+      if (!visited.has(next.id)) {
+        visited.add(next.id);
+        queue.push(next.id);
+      }
+    }
+  }
+  assert.equal(visited.size, junctions.length);
+  assert(streets.length >= junctions.length + 1);
+  assert(junctions.filter((n) => n.kind === "crossroads").length >= 2);
+  assert(junctions.filter((n) => n.kind === "tee").length >= 2);
+  function clearSegment(a, b) {
+    const steps = Math.max(1, Math.ceil(distance(a, b)));
+    for (let i = 0; i <= steps; i++)
+      assert(
+        canStand(
+          city,
+          a.x + ((b.x - a.x) * i) / steps,
+          a.z + ((b.z - a.z) * i) / steps,
+        ),
+      );
+  }
+  for (const e of streets) clearSegment(node(e.from), node(e.to));
+  for (const b of buildings) {
+    assert(canStand(city, b.entrance.x, b.entrance.z));
+    if (b.shop) {
+      const e = streets.find((e) => e.id === b.street);
+      assert(contains(e.bounds, b.streetPoint.x, b.streetPoint.z));
+      clearSegment(b.streetPoint, b.entrance);
+    }
+    if (!skins.has(b.id)) {
+      skins.set(b.id, new Set());
+      tenants.set(b.id, new Set());
+    }
+    skins.get(b.id).add(b.style);
+    tenants.get(b.id).add(b.shop);
+  }
+  const bakery = shop(city.route.bakery),
+    book = shop(city.route.bookshop),
+    junction = node(city.route.junction);
+  assert.equal(bakery.shop, "bakery");
+  assert.equal(book.shop, "bookshop");
+  assert.equal(bakery.street, spawn.street);
+  // Derive north/east bearing from the rendered camera convention. Independently find
+  // the first junction ahead on this ray and measure which side the bookshop lies on.
+  const fx = -Math.sin(spawn.yaw),
+    fz = -Math.cos(spawn.yaw);
+  const forward = (p) => (p.x - spawn.x) * fx + (p.z - spawn.z) * fz;
+  const sideways = (p) => -(p.x - spawn.x) * fz + (p.z - spawn.z) * fx;
+  const ahead = junctions
+    .filter((n) => Math.abs(sideways(n)) < 0.01 && forward(n) > 0)
+    .sort((a, b) => forward(a) - forward(b));
+  assert.equal(ahead[0].id, junction.id);
+  assert.equal(junction.kind, "crossroads");
+  assert(
+    Math.abs(sideways(bakery.streetPoint)) < 0.01 &&
+      forward(bakery.streetPoint) > 0 &&
+      forward(bakery.streetPoint) < forward(junction) - 5.9,
+  );
+  assert(
+    Math.abs(forward(book.streetPoint) - forward(junction)) < 0.01 &&
+      sideways(book.streetPoint) < -5.9,
+  );
+  clearSegment(junction, book.streetPoint);
+  assert(Math.abs(sideways(book.streetPoint)) < 27);
+  longestFirstTask = Math.max(
+    longestFirstTask,
+    distance(spawn, bakery.streetPoint) +
+      distance(bakery.streetPoint, bakery.entrance),
+  );
+  assert(longestFirstTask < 40);
+  bakeryLots.add(bakery.id);
+  bookLots.add(book.id);
+  for (const task of tasks)
+    for (const step of task.steps) {
+      if (!["crossroads", "routeBookshop"].includes(step.target))
+        assert(buildings.some((b) => b.shop === step.target));
+    }
+  if (Number(seed) % 100 === 0) assert.deepEqual(city, generateCity(seed));
+}
+for (let i = 0; i < 1000; i++) check(String(i));
+assert.equal(starts.size, 3);
+assert(bakeryLots.size >= 8 && bookLots.size >= 8);
+assert([...skins.values()].every((v) => v.size === 8));
+assert([...tenants.values()].filter((v) => v.size >= 4).length > 50);
+console.log({
+  seeds: 1000,
+  streets: network.streets.length,
+  junctions: network.junctions.length,
+  buildings: network.buildings.length,
+  starts: starts.size,
+  bakeryLocations: bakeryLots.size,
+  routeBookshops: bookLots.size,
+  longestFirstTask,
+});
