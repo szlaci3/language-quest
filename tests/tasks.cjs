@@ -53,11 +53,17 @@ module.exports = async ({ page, report, checkRenderer }) => {
     await page.getByRole("button", { name: "Show English hint" }).click();
     await page.getByText(english, { exact: true }).waitFor();
   }
+  // Cut the western corner on the sidewalk, well clear of the junction center.
+  await picker.selectOption("2");
+  await walkTo(-6, -5.5);
+  await page.getByText("Step 1 of 2").waitFor();
+  await walkTo(-6, -7.4);
+  await page.getByText("Step 2 of 2").waitFor();
   const routes = [
     [[5.8, -3]],
     [[-5.8, 11]],
     [
-      [0, -12],
+      [5.9, -7.4],
       [-17, -12],
       [-17, -8.2],
     ],
@@ -81,6 +87,7 @@ module.exports = async ({ page, report, checkRenderer }) => {
       await hint("Walk straight to the intersection just past the bakery.");
       // A bookshop before the instructed turn must not advance the route.
       await walkTo(5.8, 4);
+      await walkTo(5.9, -5.6);
       await page.getByText("Step 1 of 2").waitFor();
     }
     if (i === 3) {

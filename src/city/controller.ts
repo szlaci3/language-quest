@@ -1,6 +1,6 @@
 import type { Target } from "./tasks";
 import { MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { createWorld, extent, spawn } from "./world";
+import { createWorld, crossroads, extent, spawn } from "./world";
 export type Motion = "forward" | "backward" | "left" | "right";
 export function enterStreet(
   canvas: HTMLCanvasElement,
@@ -69,11 +69,15 @@ export function enterStreet(
     const goal = target;
     if (
       goal &&
-      world.places.some(
-        (place) =>
-          place.targets.includes(goal) &&
-          Math.hypot(p.x - place.x, p.z - place.z) < 1.75,
-      )
+      (goal === "crossroads"
+        ? Math.abs(p.x) <= crossroads.halfWidth &&
+          p.z >= crossroads.north &&
+          p.z <= crossroads.south
+        : world.places.some(
+            (place) =>
+              place.targets.includes(goal) &&
+              Math.hypot(p.x - place.x, p.z - place.z) < 1.75,
+          ))
     ) {
       target = null;
       onArrival();

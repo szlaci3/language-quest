@@ -8,9 +8,21 @@ import { createBuilder, type Footprint } from "./buildings";
 
 export const spawn = { x: 0, z: 16 };
 export const extent = { x: 32, z: 34 };
+// The main street rows frame the intersection, including the corner sidewalks.
+const rowOffset = 11;
+const buildingDepth = 8;
+const frontage = 6.7;
+const northCorner = -20.5;
+const southCorner = -3;
+export const crossroads = {
+  halfWidth: rowOffset - buildingDepth / 2,
+  north: northCorner + frontage / 2,
+  south: southCorner - frontage / 2,
+};
+
 export function createWorld(scene: T.Scene, invalidate: () => void) {
   const solids: Footprint[] = [];
-  const places: Place[] = [{ x: 0, z: -12, targets: ["crossroads"] }];
+  const places: Place[] = [];
   const batch = createBatches(scene);
   const { pane, material, add, box } = batch;
   const building = createBuilder(batch, solids, places, invalidate);
@@ -62,21 +74,31 @@ export function createWorld(scene: T.Scene, invalidate: () => void) {
     for (const side of [-1, 1]) sidewalk(side * 24, z, 40, d, paving);
   }
   for (const side of [-1, 1]) {
-    for (const [i, z] of [-34, -27, -20.5, -3, 4, 11, 18, 25, 32].entries()) {
+    for (const [i, z] of [
+      -34,
+      -27,
+      northCorner,
+      southCorner,
+      4,
+      11,
+      18,
+      25,
+      32,
+    ].entries()) {
       const id =
-        side === 1 && z === -3
+        side === 1 && z === southCorner
           ? 2
           : [0, 1, 3, 4, 5][(i + (side === 1 ? 2 : 0)) % 5];
       building(
-        side * 11,
+        side * rowOffset,
         z,
         (-side * Math.PI) / 2,
-        6.7,
+        frontage,
         9.6 + ((i * 3 + side + 2) % 5) * 0.62,
-        8,
+        buildingDepth,
         id,
         i % 3 !== 1,
-        z === -3 ? -1 : z === -20.5 ? 1 : 0,
+        z === southCorner ? -1 : z === northCorner ? 1 : 0,
       );
     }
     for (const x of [-31, -24, -17, 17, 24, 31]) {
