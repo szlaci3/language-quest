@@ -498,3 +498,34 @@ dialog dd {
     font-size: 22px;
   }
 }
+
+.mission {
+  width: min(350px, calc(100vw - 24px));
+  max-height: calc(100dvh - 142px);
+  overflow-y: auto;
+}
+.task-picker,
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.task-picker {
+  margin: 12px 0;
+  font-size: 14px;
+}
+.task-picker select {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #fffdf7;
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 6px;
+  font: inherit;
+}
+.mission .task-count,
+.mission small {
+  color: #526158;
+  font-size: 13px;
+}

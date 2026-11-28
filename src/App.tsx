@@ -169,7 +169,7 @@ export default function App() {
               <h2>Navigate City</h2>
               <p>
                 Step into an Amsterdam neighborhood. Read the signs, follow
-                directions in Dutch, and find the local bakery.
+                directions, and solve everyday clues across seven Dutch tasks.
               </p>
               <div className="meta">
                 <span>

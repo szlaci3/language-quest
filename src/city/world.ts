@@ -1,3 +1,4 @@
+import type { Place } from "./tasks";
 import { placeClockTower } from "./clockTower";
 import { placeStreetFurniture } from "./furniture";
 import * as T from "three";
@@ -6,13 +7,13 @@ import { createBatches } from "./batches";
 import { createBuilder, type Footprint } from "./buildings";
 
 export const spawn = { x: 0, z: 16 };
-export const destination = { x: 5.8, z: -3 };
-export const extent = { x: 28, z: 31 };
+export const extent = { x: 32, z: 34 };
 export function createWorld(scene: T.Scene, invalidate: () => void) {
   const solids: Footprint[] = [];
+  const places: Place[] = [{ x: 0, z: -12, targets: ["crossroads"] }];
   const batch = createBatches(scene);
   const { pane, material, add, box } = batch;
-  const building = createBuilder(batch, solids, invalidate);
+  const building = createBuilder(batch, solids, places, invalidate);
   function surface(
     w: number,
     h: number,
@@ -78,7 +79,8 @@ export function createWorld(scene: T.Scene, invalidate: () => void) {
         z === -3 ? -1 : z === -20.5 ? 1 : 0,
       );
     }
-    for (const x of [-31, -24, -17, 17, 24, 31])
+    for (const x of [-31, -24, -17, 17, 24, 31]) {
+      const westBookshop = side === 1 && x === -17;
       building(
         x,
         side === 1 ? -3 : -21,
@@ -86,9 +88,12 @@ export function createWorld(scene: T.Scene, invalidate: () => void) {
         6.75,
         10.5 + (Math.abs(x) % 3),
         8,
-        Math.abs(x) % 2 ? 3 : 0,
+        westBookshop ? 1 : Math.abs(x) % 2 ? 3 : 0,
         true,
+        0,
+        westBookshop ? "westBookshop" : undefined,
       );
+    }
   }
   // End vistas enclose the pedestrian district beyond the playable boundary.
   for (const side of [-1, 1])
@@ -128,6 +133,7 @@ export function createWorld(scene: T.Scene, invalidate: () => void) {
   sun.shadow.normalBias = 0.025;
   return {
     solids,
+    places,
     dispose() {
       sun.shadow.dispose();
       batch.dispose();

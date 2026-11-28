@@ -1,5 +1,6 @@
+import type { Target } from "./tasks";
 import { MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { createWorld, destination, extent, spawn } from "./world";
+import { createWorld, extent, spawn } from "./world";
 export type Motion = "forward" | "backward" | "left" | "right";
 export function enterStreet(
   canvas: HTMLCanvasElement,
@@ -23,7 +24,7 @@ export function enterStreet(
   let frame = 0,
     last = 0,
     disposed = false,
-    arrived = false,
+    target: Target | null = null,
     dragId: number | null = null,
     px = 0,
     py = 0;
@@ -65,11 +66,16 @@ export function enterStreet(
       nz = p.z - Math.cos(camera.rotation.y) * walk * dt * 3.4;
     if (canStand(nx, p.z)) p.x = nx;
     if (canStand(p.x, nz)) p.z = nz;
+    const goal = target;
     if (
-      !arrived &&
-      Math.hypot(p.x - destination.x, p.z - destination.z) < 1.75
+      goal &&
+      world.places.some(
+        (place) =>
+          place.targets.includes(goal) &&
+          Math.hypot(p.x - place.x, p.z - place.z) < 1.75,
+      )
     ) {
-      arrived = true;
+      target = null;
       onArrival();
     }
     renderer.render(scene, camera);
@@ -97,7 +103,14 @@ export function enterStreet(
   };
   function down(e: KeyboardEvent) {
     const a = keyMap[e.code];
-    if (!a || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (
+      e.target instanceof HTMLSelectElement ||
+      !a ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    )
+      return;
     e.preventDefault();
     if (!e.repeat) {
       held.set(e.code, a);
@@ -155,6 +168,15 @@ export function enterStreet(
   canvas.addEventListener("lostpointercapture", dragEnd);
   canvas.addEventListener("webglcontextlost", onLost);
   return {
+    aim(at: Target, reset: boolean) {
+      target = at;
+      if (reset) {
+        clear();
+        camera.position.set(spawn.x, 1.68, spawn.z);
+        camera.rotation.set(0.06, 0, 0, "YXZ");
+      }
+      invalidate();
+    },
     press(id: number, a: Motion) {
       held.set("touch" + id, a);
       invalidate();

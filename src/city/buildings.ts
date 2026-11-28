@@ -1,3 +1,4 @@
+import type { Place, Target } from "./tasks";
 import * as T from "three";
 import { createFacade, facades } from "./facades";
 import type { Batches } from "./batches";
@@ -5,6 +6,7 @@ export type Footprint = { x: number; z: number; hx: number; hz: number };
 export function createBuilder(
   batch: Batches,
   solids: Footprint[],
+  places: Place[],
   invalidate: () => void,
 ) {
   const { cube, pane, add, geo, material, palette } = batch;
@@ -29,6 +31,7 @@ export function createBuilder(
     id: number,
     stepped: boolean,
     cornerFace: -1 | 0 | 1 = 0,
+    landmark?: Target,
   ) {
     const f = facades[id],
       s = Math.sin(yaw),
@@ -57,6 +60,12 @@ export function createBuilder(
         m,
       );
     }
+    const targets = landmark ? [f.shop, landmark] : [f.shop];
+    places.push({
+      x: x + s * (depth / 2 + 1.2),
+      z: z + c * (depth / 2 + 1.2),
+      targets,
+    });
     solids.push({
       x,
       z,
@@ -112,6 +121,7 @@ export function createBuilder(
     );
     if (cornerFace) {
       const side = cornerFace;
+      places.push({ x, z: z + side * (width / 2 + 1.2), targets });
       add(
         pane,
         x,

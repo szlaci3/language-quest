@@ -1,3 +1,4 @@
+import type { Shop } from "./tasks";
 import {
   CanvasTexture,
   SRGBColorSpace,
@@ -6,18 +7,19 @@ import {
 } from "three";
 
 export interface Facade {
+  shop: Shop;
   brick: string;
   wood: string;
   sign: string;
   image?: string; // A front-facing elevation, mapped once across the rectangular building front.
 }
 export const facades: Facade[] = [
-  { brick: "#ac634e", wood: "#304c46", sign: "BLOEMEN" },
-  { brick: "#a27f60", wood: "#36505b", sign: "BOEKHANDEL" },
-  { brick: "#a85841", wood: "#405447", sign: "DE BAKKERIJ" },
-  { brick: "#805c51", wood: "#763c31", sign: "KOFFIEHUIS" },
-  { brick: "#b17c5c", wood: "#45544b", sign: "FIETSEN" },
-  { brick: "#95756b", wood: "#34444c", sign: "ATELIER" },
+  { brick: "#ac634e", wood: "#304c46", sign: "BLOEMEN", shop: "florist" },
+  { brick: "#a27f60", wood: "#36505b", sign: "BOEKHANDEL", shop: "bookshop" },
+  { brick: "#a85841", wood: "#405447", sign: "DE BAKKERIJ", shop: "bakery" },
+  { brick: "#805c51", wood: "#763c31", sign: "KOFFIEHUIS", shop: "cafe" },
+  { brick: "#b17c5c", wood: "#45544b", sign: "FIETSEN", shop: "bikes" },
+  { brick: "#95756b", wood: "#34444c", sign: "ATELIER", shop: "studio" },
 ];
 export function brickwork(
   c: CanvasRenderingContext2D,
