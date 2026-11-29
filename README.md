@@ -92,3 +92,27 @@ node --experimental-strip-types tests/navigation.mjs
 three-check app 'http://127.0.0.1:5173/?check&navdev&seed=1' ./tests/commands.cjs
 three-check app 'http://127.0.0.1:5173/?check&navdev&seed=canal' ./tests/commands.cjs
 ```
+
+## Voice Navigation
+
+Choose **Start voice navigation**, read the Dutch clue and select **Start microphone**. Speak while the player walks or turns. For example, “Loop verder” continues forward, “Ga naar het tweede kruispunt” counts junctions ahead, and “Stop!” interrupts the current command. To finish a clue, come to rest alongside the correct shop. The next clue reuses the same city. Keyboard, drag-look and touch movement are available in Navigate City.
+
+### Netlify and local development
+
+Set `GEMINI_API_KEY` in the Netlify site's environment with **Functions** scope before deploying. Optionally set `GEMINI_LIVE_MODEL` to a supported Gemini Live model ID. Keep both variables server-side. The checked-in Netlify configuration builds with `npm run build`, publishes `dist` and serves the token function at `/api/voice-session`. For local development, use the same variables in the shell or an ignored `.env.local` and run `npm run dev`. Microphone capture requires HTTPS or localhost.
+
+The default is `gemini-3.8-live`. Google's model listing, Live tool documentation and pricing checked on November 29, 2026 showed native audio, asynchronous function calls and free-tier availability for this model, subject to project quota. The broker also supports the synchronous tool protocol of `gemini-3.1-flash-live-preview`. [Live tools](https://ai.google.dev/gemini-api/docs/live-tools) · [Pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
+The function issues a single-use Gemini token constrained to the model, instructions and tool declarations, with a one-minute connection window and 15-minute expiry. The browser streams audio directly to Gemini. Each tool call receives an immediate acknowledgement and navigation snapshot. Final results arrive separately so a second instruction can interrupt the first. Speaking over Gemini cancels queued playback. Ending the session, losing the connection or hiding the page stops the player and releases the microphone. After a disconnect, **Start microphone** opens a fresh session at the current position. [Gemini ephemeral tokens](https://ai.google.dev/gemini-api/docs/ephemeral-tokens)
+
+### Voice checks
+
+```sh
+node --experimental-strip-types tests/voice-token.mjs
+three-check app 'http://127.0.0.1:5173/?check&seed=canal' ./tests/voice-session.cjs
+three-check app 'http://127.0.0.1:5173/?check&seed=1' ./tests/voice-live.cjs
+```
+
+The token and disconnect checks run without a Google key. The last command uses project quota and requires a working key and network. It plays short synthesized Dutch clips generated with Gemini TTS into a browser media stream and exercises the production audio worklet, Gemini connection and rendered city. Its report measures the interval from clip end to tool arrival and the time to dispatch the command to the movement engine. Recognition and latency vary between runs. For deployment acceptance, test permission prompts, a spoken interruption during movement, and speaker echo on the target phone or computer using the Netlify HTTPS URL.
+
+A live Chromium/SwiftShader run on seed `1` measured 797 ms from the end of “Stop!” to receipt of the tool call while walking, and 811 ms while turning. Both stop calls reached the local executor within 0.5 ms of receipt. The same run verified a Dutch audio reply and completed the bakery clue. These are individual observations with synthetic input, not latency percentiles.

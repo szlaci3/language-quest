@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 
+const VoiceCity = lazy(() => import("./voice/VoiceCity"));
 const City = lazy(() => import("./City"));
 function Guide({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -99,17 +100,17 @@ function Language({ target }: { target?: boolean }) {
   );
 }
 export default function App() {
-  const [city, setCity] = useState(location.hash === "#navigate-city");
+  const [city, setCity] = useState(location.hash);
   const [guide, setGuide] = useState(false);
   useEffect(() => {
-    const route = () => setCity(location.hash === "#navigate-city");
+    const route = () => setCity(location.hash);
     window.addEventListener("hashchange", route);
     return () => window.removeEventListener("hashchange", route);
   }, []);
-  if (city)
+  if (city === "#navigate-city" || city === "#voice-navigation")
     return (
       <Suspense fallback={<div className="loading">Opening the street…</div>}>
-        <City />
+        {city === "#voice-navigation" ? <VoiceCity /> : <City />}
       </Suspense>
     );
   return (
@@ -150,7 +151,7 @@ export default function App() {
           <div className="section-label">
             <span>AVAILABLE CHALLENGES</span>
             <i />
-            <span>01</span>
+            <span>02</span>
           </div>
           <article className="card">
             <div className="cover">
@@ -184,6 +185,19 @@ export default function App() {
                 Start challenge
               </a>
             </div>
+          </article>
+          <article className="voice-card">
+            <div>
+              <h2>Voice Navigation</h2>
+              <p>
+                Guide your assistant through Amsterdam by speaking Dutch. Find a
+                shop using your voice.
+              </p>
+            </div>
+            <a className="start" href="#voice-navigation">
+              <Compass size={18} />
+              Start voice navigation
+            </a>
           </article>
         </section>
       </main>

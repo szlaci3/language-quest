@@ -1,5 +1,5 @@
 import { createNavigation, walkSpeed, turnSpeed } from "./navigation";
-import type { Target } from "./tasks";
+import type { Target, Shop } from "./tasks";
 import { MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { createWorld } from "./world";
 import { generateCity, contains, canStand } from "./layout";
@@ -16,6 +16,7 @@ export function enterStreet(
   canvas: HTMLCanvasElement,
   onArrival: () => void,
   onLost: () => void,
+  controls: "manual" | "voice" = "manual",
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -213,25 +214,45 @@ export function enterStreet(
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
-  window.addEventListener("keydown", down);
-  window.addEventListener("keyup", up);
+  if (controls === "manual") {
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    canvas.addEventListener("pointerdown", dragStart);
+    canvas.addEventListener("pointermove", drag);
+    canvas.addEventListener("lostpointercapture", dragEnd);
+  }
   window.addEventListener("blur", suspend);
   document.addEventListener("visibilitychange", visibility);
-  canvas.addEventListener("pointerdown", dragStart);
-  canvas.addEventListener("pointermove", drag);
-  canvas.addEventListener("lostpointercapture", dragEnd);
   canvas.addEventListener("webglcontextlost", contextLost);
+  function resetPose() {
+    navigation.interrupt("task-reset");
+    clear();
+    camera.position.set(spawn.x, 1.68, spawn.z);
+    camera.rotation.set(0.06, spawn.yaw, 0, "YXZ");
+    invalidate();
+  }
   return {
     navigation: navigation.api,
+    resetPose,
+    stoppedAlongside(shop: Shop) {
+      const { pose, activity } = navigation.api.getState();
+      if (activity !== "idle") return false;
+      return city.buildings.some((b) => {
+        if (b.shop !== shop) return false;
+        const street = city.streets.find((e) => e.id === b.street)!;
+        return (
+          contains(street.bounds, pose.x, pose.z) &&
+          Math.abs(
+            (pose.x - b.entrance.x) * street.dx +
+              (pose.z - b.entrance.z) * street.dz,
+          ) < 1.75
+        );
+      });
+    },
     aim(at: Target, reset: boolean) {
       target = at;
-      if (reset) {
-        navigation.interrupt("task-reset");
-        clear();
-        camera.position.set(spawn.x, 1.68, spawn.z);
-        camera.rotation.set(0.06, spawn.yaw, 0, "YXZ");
-      }
-      invalidate();
+      if (reset) resetPose();
+      else invalidate();
     },
     press(id: number, a: Motion) {
       navigation.interrupt("manual-input");

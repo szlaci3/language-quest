@@ -560,3 +560,41 @@ dialog dd {
 .nav-dev p {
   margin: 4px 0;
 }
+.voice-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 22px 26px;
+  margin-top: 20px;
+}
+.voice-card h2 {
+  font-size: 32px;
+}
+.voice-card p {
+  line-height: 1.5;
+  color: #526158;
+  margin-top: 6px;
+}
+.voice-card a {
+  flex-shrink: 0;
+}
+.voice-city canvas {
+  cursor: default;
+}
+.mission .voice-status {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.voice-city .mission button {
+  padding: 8px 0;
+}
+@media (max-width: 700px) {
+  .voice-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
