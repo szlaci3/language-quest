@@ -529,3 +529,34 @@ dialog dd {
   color: #526158;
   font-size: 13px;
 }
+
+.nav-dev {
+  position: absolute;
+  left: 12px;
+  bottom: 70px;
+  width: min(330px, calc(100vw - 24px));
+  max-height: 45dvh;
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+}
+.nav-dev summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.nav-dev label,
+.nav-dev textarea,
+.nav-dev output {
+  display: block;
+  margin-top: 6px;
+}
+.nav-dev textarea {
+  width: 100%;
+  font-family: monospace;
+}
+.nav-dev p {
+  margin: 4px 0;
+}

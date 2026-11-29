@@ -11,6 +11,10 @@ import {
 import { enterStreet, type Motion } from "./city/controller";
 import { tasks } from "./city/tasks";
 
+import { NavigationPanel } from "./NavigationPanel";
+import type { NavigationAPI } from "./city/navigation";
+const developerMode = new URLSearchParams(location.search).has("navdev");
+
 interface Progress {
   task: number;
   step: number;
@@ -45,6 +49,7 @@ export default function City() {
     completed: [],
     attempt: 0,
   });
+  const [navigation, setNavigation] = useState<NavigationAPI | null>(null);
   const task = tasks[state.task],
     step = task.steps[state.step];
   useEffect(() => {
@@ -54,6 +59,7 @@ export default function City() {
         () => dispatch({ type: "arrive" }),
         () => setError(true),
       );
+      if (developerMode) setNavigation(engine.current.navigation);
     } catch (e) {
       console.error(e);
       setError(true);
@@ -61,6 +67,7 @@ export default function City() {
     return () => {
       engine.current?.dispose();
       engine.current = null;
+      if (developerMode) setNavigation(null);
     };
   }, [run]);
   useEffect(() => {
@@ -169,6 +176,7 @@ export default function City() {
           </button>
         ))}
       </div>
+      {navigation && <NavigationPanel api={navigation} />}
       {error && (
         <div className="render-error" role="alert">
           <h2>The street couldn’t open.</h2>

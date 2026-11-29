@@ -56,3 +56,39 @@ three-check app 'http://127.0.0.1:5173/?check&seed=canal#navigate-city' ./tests/
 ```
 
 The journal cover is an [Amsterdam canal photograph from Unsplash](https://images.unsplash.com/photo-1534351590666-13e3e96b5017), used under the [Unsplash License](https://unsplash.com/license).
+
+## Programmatic navigation
+
+Open `/?navdev&seed=1#navigate-city` for the developer panel. Choose an example or edit its JSON, then use **Execute**. **Stop now** interrupts movement or rotation immediately. The panel also exposes `window.cityNavigation` in that session. Application code can use the same typed API through `enterStreet(...).navigation`.
+
+| Command | Behavior |
+| --- | --- |
+| `{"type":"walk"}` | Walk continuously along the exact horizontal camera heading until interrupted or blocked. |
+| `{"type":"stop"}` | Halt at the current position and angle. |
+| `{"type":"turn","direction":"left"}` | Turn smoothly by 90°. Specify `degrees` as a positive angle and use `"right"` for a clockwise turn. |
+| `{"type":"intersection","count":2}` | Align smoothly with the forward street and enter the second crossroads or T-junction. The default count is one. |
+| `{"type":"destination","shop":"bakery"}` | Align with the street and stop abreast of the first matching entrance ahead on either side. A specific `buildingId` can replace `shop`. |
+
+`execute(command)` returns an ID and a `done` promise immediately. Each accepted command settles exactly once, including when superseded. Results contain the terminal pose, status, reason, entered junction IDs and the selected destination ID when applicable. Invalid input throws before taking control. Dispatching another command does not require awaiting the previous one.
+
+```ts
+const walk = navigation.execute({ type: "walk" });
+const turn = navigation.execute({ type: "turn", direction: "right", degrees: 25 });
+const turnResult = await turn.done;
+const state = navigation.getState();
+navigation.execute({ type: "stop" });
+```
+
+A turn issued while walking resumes continuous forward movement on the new heading under a fresh walk ID. It replaces the previous route objective. A turn issued from rest ends at rest. A stop during a turn cancels the pending resumption. Manual movement, drag-look, a task restart, loss of focus, or leaving the scene also interrupt active commands.
+
+Route commands use the connected straight street segments in the seeded layout. Between junctions they use the current street. Within a junction they select the cardinal exit closest to the heading. Intersection counting skips the starting junction and counts each subsequent crossroads or T once, at its entrance with enough clearance for a turn. An insufficient count finishes at the end of the straight street with `street-ended` and the list reached. A missing destination returns `no-destination-ahead` immediately. Stopping alongside a shop leaves the original challenge’s doorway arrival rule intact.
+
+`getState()` provides the pose (world units and yaw in radians), compass heading in degrees clockwise from north, current activity, active command and progress, last terminal result, and landmarks within 30 world units with their coordinates and distances.
+
+Run the deterministic executor checks and browser scenario with:
+
+```sh
+node --experimental-strip-types tests/navigation.mjs
+three-check app 'http://127.0.0.1:5173/?check&navdev&seed=1' ./tests/commands.cjs
+three-check app 'http://127.0.0.1:5173/?check&navdev&seed=canal' ./tests/commands.cjs
+```

@@ -1,5 +1,12 @@
-export type Shop =
-  "bakery" | "florist" | "bookshop" | "cafe" | "bikes" | "studio";
+export const shopTypes = [
+  "bakery",
+  "florist",
+  "bookshop",
+  "cafe",
+  "bikes",
+  "studio",
+] as const;
+export type Shop = (typeof shopTypes)[number];
 export type Target = Shop | "crossroads" | "routeBookshop";
 interface Task {
   title: string;

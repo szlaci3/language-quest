@@ -1,3 +1,4 @@
+import { createNavigation, walkSpeed, turnSpeed } from "./navigation";
 import type { Target } from "./tasks";
 import { MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { createWorld } from "./world";
@@ -48,6 +49,40 @@ export function enterStreet(
     dragId = null;
     last = 0;
   }
+  function move(distance: number) {
+    const p = camera.position,
+      x = p.x,
+      z = p.z;
+    const fx = -Math.sin(camera.rotation.y),
+      fz = -Math.cos(camera.rotation.y);
+    const nx = x + fx * distance,
+      nz = z + fz * distance;
+    if (canStand(city, nx, z)) p.x = nx;
+    if (canStand(city, p.x, nz)) p.z = nz;
+    return (p.x - x) * fx + (p.z - z) * fz;
+  }
+  const navigation = createNavigation(city, {
+    pose: () => ({
+      x: camera.position.x,
+      z: camera.position.z,
+      yaw: camera.rotation.y,
+    }),
+    turnTo: (yaw) => {
+      camera.rotation.y = yaw;
+    },
+    move,
+    manualActivity: () => {
+      const actions = new Set(held.values());
+      if (actions.has("forward") !== actions.has("backward")) return "walking";
+      return actions.has("left") !== actions.has("right") ? "turning" : "idle";
+    },
+    takeControl: clear,
+    wake: invalidate,
+  });
+  function suspend() {
+    clear();
+    navigation.interrupt("suspended");
+  }
   const trace = new URLSearchParams(location.search).has("check");
   if (trace) canvas.dataset.city = JSON.stringify(city);
   function draw(now: number) {
@@ -58,14 +93,14 @@ export function enterStreet(
     const turn = Number(actions.has("left")) - Number(actions.has("right"));
     const walk =
       Number(actions.has("forward")) - Number(actions.has("backward"));
-    camera.rotation.y += turn * dt * 1.35;
     const p = camera.position,
       prevX = p.x,
       prevZ = p.z;
-    const nx = p.x - Math.sin(camera.rotation.y) * walk * dt * 3.4,
-      nz = p.z - Math.cos(camera.rotation.y) * walk * dt * 3.4;
-    if (canStand(city, nx, p.z)) p.x = nx;
-    if (canStand(city, p.x, nz)) p.z = nz;
+    if (navigation.running) navigation.advance(dt);
+    else {
+      camera.rotation.y += turn * dt * turnSpeed;
+      move(walk * dt * walkSpeed);
+    }
     const goal = target;
     if (
       goal &&
@@ -93,7 +128,13 @@ export function enterStreet(
         triangles: renderer.info.render.triangles,
         textures: renderer.info.memory.textures,
       });
-    if (turn || p.x !== prevX || p.z !== prevZ || (dt === 0 && walk))
+    if (
+      navigation.running ||
+      turn ||
+      p.x !== prevX ||
+      p.z !== prevZ ||
+      (dt === 0 && walk)
+    )
       invalidate();
     else last = 0;
   }
@@ -110,7 +151,8 @@ export function enterStreet(
   function down(e: KeyboardEvent) {
     const a = keyMap[e.code];
     if (
-      e.target instanceof HTMLSelectElement ||
+      (e.target instanceof HTMLElement &&
+        e.target.closest("select,input,textarea,[contenteditable=true]")) ||
       !a ||
       e.altKey ||
       e.ctrlKey ||
@@ -119,6 +161,7 @@ export function enterStreet(
       return;
     e.preventDefault();
     if (!e.repeat) {
+      navigation.interrupt("manual-input");
       held.set(e.code, a);
       invalidate();
     }
@@ -128,6 +171,7 @@ export function enterStreet(
   }
   function dragStart(e: PointerEvent) {
     if (dragId !== null || e.button !== 0) return;
+    navigation.interrupt("manual-input");
     dragId = e.pointerId;
     px = e.clientX;
     py = e.clientY;
@@ -149,11 +193,15 @@ export function enterStreet(
     if (e.pointerId === dragId) dragId = null;
   }
   function visibility() {
-    clear();
+    suspend();
     if (document.hidden) {
       cancelAnimationFrame(frame);
       frame = 0;
     } else invalidate();
+  }
+  function contextLost() {
+    suspend();
+    onLost();
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -167,16 +215,18 @@ export function enterStreet(
   resize();
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
-  window.addEventListener("blur", clear);
+  window.addEventListener("blur", suspend);
   document.addEventListener("visibilitychange", visibility);
   canvas.addEventListener("pointerdown", dragStart);
   canvas.addEventListener("pointermove", drag);
   canvas.addEventListener("lostpointercapture", dragEnd);
-  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextlost", contextLost);
   return {
+    navigation: navigation.api,
     aim(at: Target, reset: boolean) {
       target = at;
       if (reset) {
+        navigation.interrupt("task-reset");
         clear();
         camera.position.set(spawn.x, 1.68, spawn.z);
         camera.rotation.set(0.06, spawn.yaw, 0, "YXZ");
@@ -184,6 +234,7 @@ export function enterStreet(
       invalidate();
     },
     press(id: number, a: Motion) {
+      navigation.interrupt("manual-input");
       held.set("touch" + id, a);
       invalidate();
     },
@@ -192,17 +243,18 @@ export function enterStreet(
       invalidate();
     },
     dispose() {
+      navigation.dispose();
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", clear);
+      window.removeEventListener("blur", suspend);
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("pointerdown", dragStart);
       canvas.removeEventListener("pointermove", drag);
       canvas.removeEventListener("lostpointercapture", dragEnd);
-      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextlost", contextLost);
       world.dispose();
       renderer.dispose();
     },
