@@ -1,6 +1,15 @@
 import { createNavigation, walkSpeed, turnSpeed } from "./navigation";
 import type { Target } from "./tasks";
-import { MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import {
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  MathUtils,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from "three";
 import { createWorld } from "./world";
 import {
   generateCity,
@@ -16,6 +25,7 @@ const seed =
   crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
 const city = generateCity(seed);
 const { spawn } = city;
+const alongsideHalfWidth = 1.75;
 const junction = city.junctions.find((n) => n.id === city.route.junction)!;
 export type Motion = "forward" | "backward" | "left" | "right";
 export function enterStreet(
@@ -95,6 +105,43 @@ export function enterStreet(
   }
   const trace = new URLSearchParams(location.search).has("check");
   if (trace) canvas.dataset.city = JSON.stringify(city);
+  const highlight = new Group();
+  let patchGeometry: PlaneGeometry | undefined;
+  let patchMaterial: MeshBasicMaterial | undefined;
+  function setDestinationHighlight(show: boolean) {
+    const visible = highlight.children.length > 0;
+    if (show === visible) return;
+    if (show && controls === "voice" && target) {
+      patchGeometry ??= new PlaneGeometry(1, 1);
+      patchMaterial ??= new MeshBasicMaterial({
+        color: "#fff09e",
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      });
+      for (const shop of city.buildings) {
+        if (shop.shop !== target) continue;
+        const patch = new Mesh(patchGeometry, patchMaterial);
+        // Mark the sidewalk portion of the accepted strip, aligned with its façade.
+        const sidewalkDepth = 2 - playerRadius;
+        const outward = shop.depth / 2 + playerRadius + sidewalkDepth / 2;
+        patch.position.set(
+          shop.x + Math.sin(shop.yaw) * outward,
+          0.13,
+          shop.z + Math.cos(shop.yaw) * outward,
+        );
+        patch.rotation.order = "YXZ";
+        patch.rotation.set(-Math.PI / 2, shop.yaw, 0);
+        patch.scale.set(2 * alongsideHalfWidth, sidewalkDepth, 1);
+        highlight.add(patch);
+      }
+      scene.add(highlight);
+    } else {
+      scene.remove(highlight);
+      highlight.clear();
+    }
+    invalidate();
+  }
   function reachedDestination(goal: Target | null, contact: Point | null) {
     const p = camera.position;
     if (!goal) return false;
@@ -120,7 +167,7 @@ export function enterStreet(
         Math.abs(
           (p.x - building.entrance.x) * street.dx +
             (p.z - building.entrance.z) * street.dz,
-        ) < 1.75
+        ) < alongsideHalfWidth
       );
     });
   }
@@ -144,6 +191,7 @@ export function enterStreet(
       }
     }
     if (reachedDestination(target, wallContact)) {
+      setDestinationHighlight(false);
       target = null;
       onArrival();
     }
@@ -264,7 +312,9 @@ export function enterStreet(
   return {
     navigation: navigation.api,
     resetPose,
+    setDestinationHighlight,
     aim(at: Target, reset: boolean) {
+      setDestinationHighlight(false);
       target = at;
       if (reset) resetPose();
       else invalidate();
@@ -291,6 +341,8 @@ export function enterStreet(
       canvas.removeEventListener("pointermove", drag);
       canvas.removeEventListener("lostpointercapture", dragEnd);
       canvas.removeEventListener("webglcontextlost", contextLost);
+      patchMaterial?.dispose();
+      patchGeometry?.dispose();
       world.dispose();
       renderer.dispose();
     },

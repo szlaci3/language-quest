@@ -49,15 +49,30 @@ module.exports = async ({ page, report }) => {
   const pose = () =>
     page.locator("canvas").evaluate((c) => JSON.parse(c.dataset.pose));
   const first = await pose();
+  // The bakery is ahead of spawn. Its pavement patch adds one visible mesh.
+  const content = (serverContent) =>
+    peer.send(JSON.stringify({ serverContent }));
+  const speechStart = () =>
+    peer.send(JSON.stringify({ voiceActivity: { type: "ACTIVITY_START" } }));
+  const waitForCalls = (count) =>
+    page.waitForFunction(
+      (n) =>
+        JSON.parse(document.querySelector("canvas").dataset.pose).calls === n,
+      count,
+    );
+  speechStart();
+  content({ inputTranscription: { text: "Controleer." } });
+  await waitForCalls(first.calls + 1);
+  assert.equal((await pose()).yaw, first.yaw);
+  content({ turnComplete: true });
+  speechStart();
+  await waitForCalls(first.calls);
+  content({ inputTranscription: { text: "Ik controleer de straat." } });
   call("one", "walk");
   await page.waitForFunction((p) => {
     const q = JSON.parse(document.querySelector("canvas").dataset.pose);
     return Math.hypot(q.x - p.x, q.z - p.z) > 0.25;
   }, first);
-  const content = (serverContent) =>
-    peer.send(JSON.stringify({ serverContent }));
-  const speechStart = () =>
-    peer.send(JSON.stringify({ voiceActivity: { type: "ACTIVITY_START" } }));
   const heard = (text) =>
     page.getByText("You " + text, { exact: true }).waitFor();
   speechStart();
@@ -116,6 +131,7 @@ module.exports = async ({ page, report }) => {
   await page.getByRole("button", { name: "End session" }).click();
   report.checked = [
     "verbatim partial revisions and late final segments during motion",
+    "controleer reveals the pavement and the next speech start hides it",
     "permission denial and retry",
     "streaming during motion",
     "mid-turn disconnect stops movement",

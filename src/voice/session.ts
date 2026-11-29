@@ -36,6 +36,7 @@ export function startVoice(
   api: NavigationAPI,
   mission: Mission,
   onStatus: (patch: Partial<VoiceStatus>) => void,
+  setHighlight: (visible: boolean) => void,
 ) {
   const audio = createAudio(),
     abort = new AbortController();
@@ -56,6 +57,7 @@ export function startVoice(
     if (closed) return;
     closed = true;
     connected = false;
+    setHighlight(false);
     stopLocal();
     clearTimeout(connectionTimer);
     abort.abort();
@@ -197,6 +199,7 @@ export function startVoice(
           const content = m.serverContent;
           // Input transcription runs independently of the assistant's turn.
           if (m.voiceActivity?.type === "ACTIVITY_START") {
+            setHighlight(false);
             hasSpeechBoundaries = true;
             committedInput = "";
           }
@@ -204,8 +207,10 @@ export function startVoice(
           const partial = content?.interimInputTranscription;
           if (finalInput?.text) {
             committedInput += finalInput.text;
+            setHighlight(/^controleer[.!?]*$/iu.test(committedInput.trim()));
             onStatus({ heard: committedInput });
           } else if (partial?.text !== undefined) {
+            if (!hasSpeechBoundaries) setHighlight(false);
             // An interim hypothesis replaces the preceding preview.
             onStatus({ heard: committedInput + partial.text });
           }

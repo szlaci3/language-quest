@@ -52,8 +52,11 @@ export default function VoiceCity() {
     });
     try {
       engine.current.aim(mission.shop, false);
-      live.current = startVoice(engine.current.navigation, mission, (patch) =>
-        setStatus((s) => ({ ...s, ...patch })),
+      live.current = startVoice(
+        engine.current.navigation,
+        mission,
+        (patch) => setStatus((s) => ({ ...s, ...patch })),
+        engine.current.setDestinationHighlight,
       );
     } catch {
       setStatus({ ...idle, error: "Audio is unavailable in this browser." });
@@ -86,7 +89,8 @@ export default function VoiceCity() {
             {!done && (
               <p>
                 Speak Dutch to guide the player. Stop alongside the shop to
-                finish.
+                finish. Say <span lang="nl">“controleer”</span> to highlight the
+                pavement by your destination.
               </p>
             )}
             <p className="voice-status" role="status">
