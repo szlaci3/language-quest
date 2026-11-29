@@ -18,12 +18,14 @@ interface Call {
 }
 interface Message {
   setupComplete?: object;
+  voiceActivity?: { type: string };
   toolCall?: { functionCalls: Call[] };
   toolCallCancellation?: { ids: string[] };
   serverContent?: {
     turnComplete?: boolean;
     interrupted?: boolean;
-    inputTranscription?: { text: string };
+    interimInputTranscription?: { text?: string };
+    inputTranscription?: { text?: string; finished?: boolean };
     outputTranscription?: { text: string };
     modelTurn?: {
       parts: { inlineData?: { mimeType: string; data: string } }[];
@@ -43,7 +45,8 @@ export function startVoice(
     closed = false,
     asyncTools = true;
   let connectionTimer: number | undefined;
-  let heard = "",
+  let hasSpeechBoundaries = false;
+  let committedInput = "",
     reply = "";
   const cancelled = new Set<string>(),
     seen = new Set<string>();
@@ -194,16 +197,27 @@ export function startVoice(
           for (const id of m.toolCallCancellation?.ids ?? []) cancelled.add(id);
           for (const call of m.toolCall?.functionCalls ?? []) handle(call);
           const content = m.serverContent;
-          if (content?.inputTranscription?.text) {
-            heard += content.inputTranscription.text;
-            onStatus({ heard });
+          // Input transcription runs independently of the assistant's turn.
+          if (m.voiceActivity?.type === "ACTIVITY_START") {
+            hasSpeechBoundaries = true;
+            committedInput = "";
           }
+          const finalInput = content?.inputTranscription;
+          const partial = content?.interimInputTranscription;
+          if (finalInput?.text) {
+            committedInput += finalInput.text;
+            onStatus({ heard: committedInput });
+          } else if (partial?.text !== undefined) {
+            // An interim hypothesis replaces the preceding preview.
+            onStatus({ heard: committedInput + partial.text });
+          }
+          if (finalInput?.finished) committedInput = "";
           if (content?.outputTranscription?.text) {
             reply += content.outputTranscription.text;
             onStatus({ reply });
           }
           if (content?.turnComplete || content?.interrupted) {
-            heard = "";
+            if (!hasSpeechBoundaries) committedInput = "";
             reply = "";
           }
           for (const part of content?.modelTurn?.parts ?? []) {

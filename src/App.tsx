@@ -1,3 +1,4 @@
+import { targetLanguage } from "./language";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -56,7 +57,7 @@ function Guide({ close }: { close: () => void }) {
 function Language({ target }: { target?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const name = target ? "Dutch" : "English";
+  const name = target ? targetLanguage.name : "English";
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {

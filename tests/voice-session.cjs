@@ -54,6 +54,27 @@ module.exports = async ({ page, report }) => {
     const q = JSON.parse(document.querySelector("canvas").dataset.pose);
     return Math.hypot(q.x - p.x, q.z - p.z) > 0.25;
   }, first);
+  const content = (serverContent) =>
+    peer.send(JSON.stringify({ serverContent }));
+  const speechStart = () =>
+    peer.send(JSON.stringify({ voiceActivity: { type: "ACTIVITY_START" } }));
+  const heard = (text) =>
+    page.getByText("You " + text, { exact: true }).waitFor();
+  speechStart();
+  content({ interimInputTranscription: { text: "Ik loopt link" } });
+  await heard("Ik loopt link");
+  content({ interimInputTranscription: { text: "Ik loopt linksaf" } });
+  await heard("Ik loopt linksaf");
+  content({ inputTranscription: { text: "Ik loopt" } });
+  content({ turnComplete: true });
+  content({ inputTranscription: { text: " linksaf." } });
+  await heard("Ik loopt linksaf.");
+  speechStart();
+  content({ interimInputTranscription: { text: "boek" } });
+  await heard("boek");
+  content({ interrupted: true });
+  content({ inputTranscription: { text: "Boekhandel." } });
+  await heard("Boekhandel.");
   const before = frames;
   peer.send(JSON.stringify({ serverContent: { interrupted: true } }));
   const walking = await pose();
@@ -94,6 +115,7 @@ module.exports = async ({ page, report }) => {
   );
   await page.getByRole("button", { name: "End session" }).click();
   report.checked = [
+    "verbatim partial revisions and late final segments during motion",
     "permission denial and retry",
     "streaming during motion",
     "mid-turn disconnect stops movement",

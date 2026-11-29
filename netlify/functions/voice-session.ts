@@ -1,3 +1,4 @@
+import { targetLanguage } from "../../src/language.ts";
 import { missions } from "../../src/voice/missions.ts";
 import { shopTypes } from "../../src/city/tasks.ts";
 
@@ -79,7 +80,22 @@ export async function issueSession(
   const setup = {
     model: "models/" + model,
     generationConfig: { responseModalities: ["AUDIO"] },
-    inputAudioTranscription: {},
+    inputAudioTranscription: {
+      languageCodes: [targetLanguage.code],
+      customVocabulary: [
+        "rechtdoor",
+        "kruispunt",
+        "linksaf",
+        "rechtsaf",
+        "oversteken",
+        "bakkerij",
+        "boekhandel",
+        "fietsenwinkel",
+        "bloemenwinkel",
+        "koffiehuis",
+      ],
+      mode: "VERBATIM",
+    },
     outputAudioTranscription: {},
     realtimeInputConfig: {
       automaticActivityDetection: { silenceDurationMs: 300 },
@@ -87,7 +103,7 @@ export async function issueSession(
     systemInstruction: {
       parts: [
         {
-          text: `Je bent de navigatieassistent in een Nederlandse taaloefening. Wacht op de leerling. Je kent het beoogde eindpunt niet.
+          text: `Je bent de navigatieassistent in een Nederlandse taaloefening. De leerling spreekt Nederlands en kan een buitenlands accent hebben, woorden herhalen of grammaticale fouten maken. Volg de bedoeling zonder de woorden van de leerling te verbeteren of te vertalen. Wacht op de leerling. Je kent het beoogde eindpunt niet.
 De leerling bepaalt de route. Voer een gesproken opdracht direct uit met het juiste gereedschap. Interpreteer ook vrije formuleringen. Elke positieve draaihoek is mogelijk, inclusief een heel rondje met turn(direction, degrees=360). "Stop bij de bakkerij" is een opdracht met een bestemming, geen losse stop. Een los "stop" is onmiddellijk stop. Onderbreken of spreken alleen verandert de beweging niet. Bedenk zelf geen volgende beweging en verklap de bestemming niet. Vraag bij echte onduidelijkheid kort om verduidelijking. Spreek natuurlijk Nederlands. Voer duidelijke opdrachten stil uit; meld kort wanneer een bestemming ontbreekt, iets mislukt of de leerling iets vraagt. Gebruik alleen echte navigatieresultaten.`,
         },
       ],

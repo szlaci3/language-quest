@@ -176,5 +176,10 @@ module.exports = async ({ page, report, checkRenderer }) => {
   await page
     .getByRole("button", { name: "Next voice task" })
     .waitFor({ timeout: 90000 });
+  const displayed = page
+    .locator(".mission p[lang=nl]")
+    .filter({ has: page.getByText("You", { exact: true }) });
+  report.destinationTranscript = await displayed.innerText();
+  assert.match(report.destinationTranscript, /stop bij de bakkerij/i);
   report.guidedTask = "bakery";
 };

@@ -105,6 +105,8 @@ The default is `gemini-3.8-live`. Google's model listing, Live tool documentatio
 
 The function issues a single-use Gemini token constrained to the model, instructions and tool declarations, with a one-minute connection window and 15-minute expiry. The browser streams audio directly to Gemini. Each tool call receives an immediate acknowledgement and navigation snapshot. Final results arrive separately so a second instruction can interrupt the first. Speaking over Gemini cancels queued playback. Ending the session, losing the connection or hiding the page stops the player and releases the microphone. After a disconnect, **Start microphone** opens a fresh session at the current position. [Gemini ephemeral tokens](https://ai.google.dev/gemini-api/docs/ephemeral-tokens)
 
+Input captions use the challenge’s target language (`nl`), Dutch street and shop vocabulary, and Gemini’s `VERBATIM` transcription mode. The browser displays the service’s words, including grammatical mistakes. Interim hypotheses can change while the learner speaks. The model interprets navigation independently. Language and vocabulary are recognition hints, so captions can still contain a misheard word, punctuation or normalized numbers. This integration uses the v1beta REST token endpoint and Live WebSocket directly, with no Gemini SDK dependency. [Live API reference](https://ai.google.dev/api/live)
+
 ### Voice checks
 
 ```sh
