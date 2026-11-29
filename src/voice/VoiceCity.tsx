@@ -22,7 +22,10 @@ export default function VoiceCity() {
     try {
       engine.current = enterStreet(
         canvas.current!,
-        () => {},
+        () => {
+          setDone(true);
+          live.current?.end();
+        },
         () => {
           live.current?.end();
           setSceneError(true);
@@ -48,16 +51,9 @@ export default function VoiceCity() {
       listening: false,
     });
     try {
-      live.current = startVoice(
-        engine.current.navigation,
-        mission,
-        (patch) => setStatus((s) => ({ ...s, ...patch })),
-        () => {
-          if (engine.current?.stoppedAlongside(mission.shop)) {
-            setDone(true);
-            live.current?.end();
-          }
-        },
+      engine.current.aim(mission.shop, false);
+      live.current = startVoice(engine.current.navigation, mission, (patch) =>
+        setStatus((s) => ({ ...s, ...patch })),
       );
     } catch {
       setStatus({ ...idle, error: "Audio is unavailable in this browser." });

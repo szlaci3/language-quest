@@ -188,6 +188,13 @@ export default function App() {
             </div>
           </article>
           <article className="voice-card">
+            <img
+              className="voice-thumbnail"
+              src="/voice-street.webp"
+              width="870"
+              height="540"
+              alt="Street-level view of the Amsterdam neighborhood in Voice Navigation"
+            />
             <div>
               <h2>Voice Navigation</h2>
               <p>

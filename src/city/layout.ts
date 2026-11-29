@@ -329,10 +329,11 @@ export function generateCity(seed: string) {
   };
 }
 export type CityLayout = ReturnType<typeof generateCity>;
+export const playerRadius = 0.29;
 export function canStand(city: CityLayout, x: number, z: number) {
   return (
     (city.streets.some((e) => contains(e.bounds, x, z)) ||
       city.junctions.some((n) => contains(n.bounds, x, z))) &&
-    !city.buildings.some((b) => contains(b.bounds, x, z, 0.29))
+    !city.buildings.some((b) => contains(b.bounds, x, z, playerRadius))
   );
 }

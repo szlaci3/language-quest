@@ -95,7 +95,7 @@ three-check app 'http://127.0.0.1:5173/?check&navdev&seed=canal' ./tests/command
 
 ## Voice Navigation
 
-Choose **Start voice navigation**, read the Dutch clue and select **Start microphone**. Speak while the player walks or turns. For example, “Loop verder” continues forward, “Ga naar het tweede kruispunt” counts junctions ahead, and “Stop!” interrupts the current command. To finish a clue, come to rest alongside the correct shop. The next clue reuses the same city. Keyboard, drag-look and touch movement are available in Navigate City.
+Choose **Start voice navigation**, read the Dutch clue and select **Start microphone**. Speak while the player walks or turns. For example, “Loop verder” continues forward, “Ga naar het tweede kruispunt” counts junctions ahead, and “Stop!” interrupts the current command. To finish a clue, come to rest alongside the correct shop. Reaching the shop wall while walking stops the player and completes the clue automatically. Both challenges stop movement on contact with a wall, including angled approaches. The next clue reuses the same city. Keyboard, drag-look and touch movement are available in Navigate City.
 
 ### Netlify and local development
 

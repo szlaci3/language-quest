@@ -36,7 +36,6 @@ export function startVoice(
   api: NavigationAPI,
   mission: Mission,
   onStatus: (patch: Partial<VoiceStatus>) => void,
-  onSettled: () => void,
 ) {
   const audio = createAudio(),
     abort = new AbortController();
@@ -130,7 +129,6 @@ export function startVoice(
                 JSON.stringify(update),
             },
           });
-        onSettled();
       });
     } catch {
       respond(call, { error: "Ongeldige navigatieopdracht." });

@@ -195,11 +195,8 @@ dialog p,
   background: linear-gradient(#b64d4b 33%, #fff 33% 66%, #466887 66%);
 }
 .gb {
-  background:
-    linear-gradient(90deg, transparent 40%, #be4951 40% 57%, transparent 57%),
-    linear-gradient(transparent 39%, #c34a4e 39% 59%, transparent 59%),
-    linear-gradient(35deg, transparent 43%, white 43% 53%, transparent 53%),
-    linear-gradient(-35deg, #34537f 43%, white 43% 53%, #34537f 53%);
+  width: 26px;
+  background: url("/union-flag.svg") center / contain no-repeat;
 }
 .lang-menu {
   position: absolute;
@@ -571,6 +568,11 @@ dialog dd {
   padding: 22px 26px;
   margin-top: 20px;
 }
+.voice-thumbnail {
+  width: clamp(110px, 19vw, 230px);
+  height: auto;
+  border-radius: 8px;
+}
 .voice-card h2 {
   font-size: 32px;
 }
@@ -593,6 +595,11 @@ dialog dd {
   padding: 8px 0;
 }
 @media (max-width: 700px) {
+  .voice-thumbnail {
+    width: 100%;
+    max-height: 230px;
+    object-fit: cover;
+  }
   .voice-card {
     align-items: flex-start;
     flex-direction: column;

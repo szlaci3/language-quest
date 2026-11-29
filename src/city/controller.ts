@@ -1,8 +1,14 @@
 import { createNavigation, walkSpeed, turnSpeed } from "./navigation";
-import type { Target, Shop } from "./tasks";
+import type { Target } from "./tasks";
 import { MathUtils, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { createWorld } from "./world";
-import { generateCity, contains, canStand } from "./layout";
+import {
+  generateCity,
+  contains,
+  canStand,
+  playerRadius,
+  type Point,
+} from "./layout";
 
 // Module lifetime is one page load, including leaving and re-entering the challenge.
 const seed =
@@ -50,17 +56,20 @@ export function enterStreet(
     dragId = null;
     last = 0;
   }
+  let wallContact: Point | null = null;
   function move(distance: number) {
-    const p = camera.position,
-      x = p.x,
-      z = p.z;
-    const fx = -Math.sin(camera.rotation.y),
-      fz = -Math.cos(camera.rotation.y);
-    const nx = x + fx * distance,
-      nz = z + fz * distance;
-    if (canStand(city, nx, z)) p.x = nx;
-    if (canStand(city, p.x, nz)) p.z = nz;
-    return (p.x - x) * fx + (p.z - z) * fz;
+    if (!distance) return 0;
+    const p = camera.position;
+    const x = p.x - Math.sin(camera.rotation.y) * distance;
+    const z = p.z - Math.cos(camera.rotation.y) * distance;
+    if (!canStand(city, x, z)) {
+      wallContact = { x, z };
+      return 0;
+    }
+    wallContact = null;
+    p.x = x;
+    p.z = z;
+    return distance;
   }
   const navigation = createNavigation(city, {
     pose: () => ({
@@ -86,6 +95,35 @@ export function enterStreet(
   }
   const trace = new URLSearchParams(location.search).has("check");
   if (trace) canvas.dataset.city = JSON.stringify(city);
+  function reachedDestination(goal: Target | null, contact: Point | null) {
+    const p = camera.position;
+    if (!goal) return false;
+    if (goal === "crossroads") return contains(junction.bounds, p.x, p.z);
+    if (controls === "voice" && navigation.running) return false;
+    return city.buildings.some((building) => {
+      if (
+        goal === "routeBookshop"
+          ? building.id !== city.route.bookshop
+          : building.shop !== goal
+      )
+        return false;
+      if (contact)
+        return contains(building.bounds, contact.x, contact.z, playerRadius);
+      if (controls === "manual")
+        return (
+          Math.hypot(p.x - building.entrance.x, p.z - building.entrance.z) <
+          1.75
+        );
+      const street = city.streets.find((e) => e.id === building.street)!;
+      return (
+        contains(street.bounds, p.x, p.z) &&
+        Math.abs(
+          (p.x - building.entrance.x) * street.dx +
+            (p.z - building.entrance.z) * street.dz,
+        ) < 1.75
+      );
+    });
+  }
   function draw(now: number) {
     frame = 0;
     const dt = last ? Math.min((now - last) / 1000, 0.08) : 0;
@@ -100,21 +138,12 @@ export function enterStreet(
     if (navigation.running) navigation.advance(dt);
     else {
       camera.rotation.y += turn * dt * turnSpeed;
-      move(walk * dt * walkSpeed);
+      if (walk && dt && !move(walk * dt * walkSpeed)) {
+        for (const [key, motion] of held)
+          if (motion === "forward" || motion === "backward") held.delete(key);
+      }
     }
-    const goal = target;
-    if (
-      goal &&
-      (goal === "crossroads"
-        ? contains(junction.bounds, p.x, p.z)
-        : city.buildings.some(
-            (b) =>
-              (goal === "routeBookshop"
-                ? b.id === city.route.bookshop
-                : b.shop === goal) &&
-              Math.hypot(p.x - b.entrance.x, p.z - b.entrance.z) < 1.75,
-          ))
-    ) {
+    if (reachedDestination(target, wallContact)) {
       target = null;
       onArrival();
     }
@@ -227,6 +256,7 @@ export function enterStreet(
   function resetPose() {
     navigation.interrupt("task-reset");
     clear();
+    wallContact = null;
     camera.position.set(spawn.x, 1.68, spawn.z);
     camera.rotation.set(0.06, spawn.yaw, 0, "YXZ");
     invalidate();
@@ -234,21 +264,6 @@ export function enterStreet(
   return {
     navigation: navigation.api,
     resetPose,
-    stoppedAlongside(shop: Shop) {
-      const { pose, activity } = navigation.api.getState();
-      if (activity !== "idle") return false;
-      return city.buildings.some((b) => {
-        if (b.shop !== shop) return false;
-        const street = city.streets.find((e) => e.id === b.street)!;
-        return (
-          contains(street.bounds, pose.x, pose.z) &&
-          Math.abs(
-            (pose.x - b.entrance.x) * street.dx +
-              (pose.z - b.entrance.z) * street.dz,
-          ) < 1.75
-        );
-      });
-    },
     aim(at: Target, reset: boolean) {
       target = at;
       if (reset) resetPose();
