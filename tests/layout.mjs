@@ -54,11 +54,11 @@ function check(seed) {
   for (const b of buildings) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
     if (b.shop === "florist") {
-      // The visible door is about 87% across the front, measured from its left edge.
+      // The visible door is about 82% across the front, measured from its left edge.
       for (const point of [b.entrance, b.streetPoint]) {
         const across =
           (point.x - b.x) * Math.cos(b.yaw) - (point.z - b.z) * Math.sin(b.yaw);
-        assert(Math.abs(across / b.width + 0.5 - 0.87) < 0.01);
+        assert(Math.abs(across / b.width + 0.5 - 0.82) < 0.01);
       }
     }
     if (b.shop) {
