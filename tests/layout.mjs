@@ -53,12 +53,13 @@ function check(seed) {
   for (const e of streets) clearSegment(node(e.from), node(e.to));
   for (const b of buildings) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
-    if (b.shop === "florist") {
-      // The visible door is about 82% across the front, measured from its left edge.
+    if (b.shop === "cafe") assert.equal(b.width, 6.5);
+    if (b.shop === "florist" || b.shop === "cafe") {
+      const doorFraction = b.shop === "cafe" ? 0.85 : 0.82;
       for (const point of [b.entrance, b.streetPoint]) {
         const across =
           (point.x - b.x) * Math.cos(b.yaw) - (point.z - b.z) * Math.sin(b.yaw);
-        assert(Math.abs(across / b.width + 0.5 - 0.82) < 0.01);
+        assert(Math.abs(across / b.width + 0.5 - doorFraction) < 0.01);
       }
     }
     if (b.shop) {

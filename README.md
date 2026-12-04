@@ -21,9 +21,11 @@ Reload for a new arrangement, or open `/?seed=canal#navigate-city` to share a pa
 
 The fixed network contains loops. The generator uses separate seeded streams for architecture, route selection and businesses. The scene renders the same building records used for collision and the seven tasks. Most shops use a procedural ground-floor elevation with their Dutch sign and goods. Florists use the Bloemen pilot façade. To see it on the first street, open `/?seed=bloemen#navigate-city` and look left as you walk from the starting point. The single shared WebP includes the flower display, flush right-hand door, upper windows and curved gable. The door anchor and gable profile are measured in image pixels in `src/city/bloemen.ts`. A shallow solid parapet and a pitched roof give the skyline depth from side streets.
 
+Koffiehuis uses the straightened coffee-house photograph on a fixed 6.5 m frontage. Only lots at least that wide can host a café. Its stepped gable and right-hand door are anchored in `src/city/koffiehuis.ts`. To visit, open `/?seed=koffiehuis-m#navigate-city`, select **A warm drink**, and look left on the starting street.
+
 ## Rendering and validation
 
-The renderer batches repeated geometry and shares eight procedural house elevations, five tenant overlays and a florist façade throughout the neighborhood. The static shadow map renders once, and the scene rests when input settles. React loads the renderer on entry to Navigate City.
+The renderer batches repeated geometry and shares eight procedural house elevations, four tenant overlays and two image-based shop façades throughout the neighborhood. The static shadow map renders once, and the scene rests when input settles. React loads the renderer on entry to Navigate City.
 
 Run `node --experimental-strip-types tests/layout.mjs` to validate 1,000 seeds without a browser. It checks connectivity, collision-free routes to doors, challenge targets, seed reproducibility, variety and the left turn relative to camera heading.
 

@@ -1,4 +1,5 @@
 import { bloemen } from "./bloemen";
+import { koffiehuis } from "./koffiehuis";
 import * as T from "three";
 import { createFacade, bricks, tenants } from "./facades";
 import type { Building } from "./layout";
@@ -9,32 +10,42 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
   const front = bricks.map((_, i) => material("white", createFacade(i)));
   const shops = new Map(
     Object.keys(tenants)
-      .filter((key) => key !== "florist")
+      .filter((key) => key !== "florist" && key !== "cafe")
       .map((key) => [
         key as Shop,
         material("white", createFacade(0, key as Shop)),
       ]),
   );
-  const flowerTexture = new T.TextureLoader().load(
-    "/facades/bloemen.webp",
-    invalidate,
-  );
-  flowerTexture.colorSpace = T.SRGBColorSpace;
-  flowerTexture.anisotropy = 4;
-  const flowerFront = material("white", flowerTexture);
-  flowerFront.alphaTest = 0.5;
-  const profile = new T.Shape();
-  profile.moveTo(-0.5, 0);
-  for (const [px, py] of bloemen.profile)
-    profile.lineTo(
-      px / bloemen.width - 0.5,
-      (bloemen.eaveY - py) / bloemen.eaveY,
+  function photograph(
+    asset: typeof bloemen | typeof koffiehuis,
+    filename: string,
+  ) {
+    const texture = new T.TextureLoader().load(
+      "/facades/" + filename,
+      invalidate,
     );
-  profile.lineTo(0.5, 0);
-  profile.closePath();
-  const parapet = geo(
-    new T.ExtrudeGeometry(profile, { depth: 1, bevelEnabled: false }),
-  );
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const front = material("white", texture);
+    front.alphaTest = 0.5;
+    const profile = new T.Shape();
+    profile.moveTo(-0.5, 0);
+    for (const [px, py] of asset.profile)
+      profile.lineTo(px / asset.width - 0.5, (asset.eaveY - py) / asset.eaveY);
+    profile.lineTo(0.5, 0);
+    profile.closePath();
+    return {
+      asset,
+      front,
+      parapet: geo(
+        new T.ExtrudeGeometry(profile, { depth: 1, bevelEnabled: false }),
+      ),
+    };
+  }
+  const photos = {
+    florist: photograph(bloemen, "bloemen.webp"),
+    cafe: photograph(koffiehuis, "koffiehuis.webp"),
+  };
   const roofShape = new T.Shape();
   roofShape.moveTo(-0.5, 0);
   roofShape.lineTo(0.5, 0);
@@ -104,7 +115,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
       width,
       height,
       depth,
-      shop === "florist" ? "#965c47" : brick,
+      shop === "florist" || shop === "cafe" ? "#965c47" : brick,
     );
     if (corner) {
       add(
@@ -120,8 +131,9 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         front[style],
       );
     }
-    if (shop === "florist") {
-      const facadeHeight = height / (1 - bloemen.eaveY / bloemen.height);
+    if (shop === "florist" || shop === "cafe") {
+      const { asset, front, parapet } = photos[shop];
+      const facadeHeight = height / (1 - asset.eaveY / asset.height);
       const crest = facadeHeight - height;
       part(
         pitched,
@@ -143,7 +155,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         facadeHeight,
         1,
         "white",
-        flowerFront,
+        front,
       );
       return;
     }

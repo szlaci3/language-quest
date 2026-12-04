@@ -1,4 +1,5 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
+import { koffiehuis } from "./koffiehuis.ts";
 import { bloemen } from "./bloemen.ts";
 import type { Shop } from "./tasks";
 export type Point = { x: number; z: number };
@@ -309,20 +310,38 @@ export function generateCity(seed: string) {
   );
   bakery.shop = "bakery";
   bookshop.shop = "bookshop";
+  const nearbyStreets = new Set([...junction.streets, ...origin.streets]);
   for (const kind of ["florist", "bikes", "cafe", "studio"] as const) {
-    const candidates = available.filter(
-      (b) =>
-        !b.shop && [...junction.streets, ...origin.streets].includes(b.street),
+    const eligible = available.filter(
+      (b) => !b.shop && (kind !== "cafe" || b.width >= koffiehuis.frontage),
     );
-    choose(candidates, tenants).shop = kind;
+    const nearby = eligible.filter((b) => nearbyStreets.has(b.street));
+    choose(nearby.length ? nearby : eligible, tenants).shop = kind;
   }
   for (const b of available) {
     if (!b.shop && tenants() < 0.22)
-      b.shop = choose(["florist", "bikes", "cafe", "studio"] as const, tenants);
+      b.shop = choose(
+        b.width >= koffiehuis.frontage
+          ? (["florist", "bikes", "cafe", "studio"] as const)
+          : (["florist", "bikes", "studio"] as const),
+        tenants,
+      );
   }
   for (const shop of buildings) {
-    if (shop.shop !== "florist") continue;
-    const offset = shop.width * (bloemen.doorX / bloemen.width - 0.5);
+    if (shop.shop !== "florist" && shop.shop !== "cafe") continue;
+    const asset = shop.shop === "cafe" ? koffiehuis : bloemen;
+    if (shop.shop === "cafe") {
+      // Keep the photographed frontage at its authored width on larger lots.
+      shop.width = koffiehuis.frontage;
+      const alongX = Math.abs(Math.cos(shop.yaw)) > 0.5;
+      shop.bounds = bounds(
+        shop,
+        shop,
+        (alongX ? shop.width : shop.depth) / 2,
+        (alongX ? shop.depth : shop.width) / 2,
+      );
+    }
+    const offset = shop.width * (asset.doorX / asset.width - 0.5);
     const dx = Math.cos(shop.yaw) * offset,
       dz = -Math.sin(shop.yaw) * offset;
     shop.entrance.x += dx;
@@ -331,9 +350,9 @@ export function generateCity(seed: string) {
     shop.streetPoint.z += dz;
     const facadeHeight = Math.max(
       9.5,
-      Math.min(13.4, (shop.width * bloemen.height) / bloemen.width),
+      Math.min(13.4, (shop.width * asset.height) / asset.width),
     );
-    shop.height = facadeHeight * (1 - bloemen.eaveY / bloemen.height);
+    shop.height = facadeHeight * (1 - asset.eaveY / asset.height);
   }
   return {
     seed,
