@@ -1,8 +1,10 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
+import { bloemen } from "./bloemen.ts";
 import type { Shop } from "./tasks";
 export type Point = { x: number; z: number };
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 export const halfStreet = 6;
+export const entranceSetback = 1.2;
 const depth = 5;
 export interface Junction extends Point {
   id: string;
@@ -155,8 +157,8 @@ export function generateCity(seed: string) {
     access?: Point,
   ) {
     const entrance = {
-      x: x + nx * (depth / 2 + 1.2),
-      z: z + nz * (depth / 2 + 1.2),
+      x: x + nx * (depth / 2 + entranceSetback),
+      z: z + nz * (depth / 2 + entranceSetback),
     };
     const a = node(e.from);
     const streetPoint = access ?? {
@@ -317,6 +319,21 @@ export function generateCity(seed: string) {
   for (const b of available) {
     if (!b.shop && tenants() < 0.22)
       b.shop = choose(["florist", "bikes", "cafe", "studio"] as const, tenants);
+  }
+  for (const shop of buildings) {
+    if (shop.shop !== "florist") continue;
+    const offset = shop.width * (bloemen.doorX / bloemen.width - 0.5);
+    const dx = Math.cos(shop.yaw) * offset,
+      dz = -Math.sin(shop.yaw) * offset;
+    shop.entrance.x += dx;
+    shop.entrance.z += dz;
+    shop.streetPoint.x += dx;
+    shop.streetPoint.z += dz;
+    const facadeHeight = Math.max(
+      9.5,
+      Math.min(13.4, (shop.width * bloemen.height) / bloemen.width),
+    );
+    shop.height = facadeHeight * (1 - bloemen.eaveY / bloemen.height);
   }
   return {
     seed,

@@ -5,10 +5,14 @@ import { brickwork } from "./facades";
 import { createBatches } from "./batches";
 import { createBuilder } from "./buildings";
 import { halfStreet, type CityLayout } from "./layout";
-export function createWorld(scene: T.Scene, city: CityLayout) {
+export function createWorld(
+  scene: T.Scene,
+  city: CityLayout,
+  invalidate: () => void,
+) {
   const batch = createBatches(scene);
   const { pane, material, add, box, cube, palette } = batch;
-  const building = createBuilder(batch);
+  const building = createBuilder(batch, invalidate);
   function surface(
     w: number,
     h: number,

@@ -19,11 +19,11 @@ Reload for a new arrangement, or open `/?seed=canal#navigate-city` to share a pa
 - Buildings have a stable lot ID, street ID, footprint, elevation style, optional tenant, front-door approach and a point on the street centerline. Landmarks link a named structure to its building and junction.
 - The route identifies its starting pose, bakery, crossroads and side-street bookshop. Bakery placement is constrained to the approach. The designated bookshop lies on the first left branch. Other everyday clues accept any matching business.
 
-The fixed network contains loops. The generator uses separate seeded streams for architecture, route selection and businesses. The scene renders the same building records used for collision and the seven tasks. Roofs, brickwork and residential windows can pair with any tenant. Each business supplies a separate procedural ground-floor elevation with its Dutch sign and goods.
+The fixed network contains loops. The generator uses separate seeded streams for architecture, route selection and businesses. The scene renders the same building records used for collision and the seven tasks. Most shops use a procedural ground-floor elevation with their Dutch sign and goods. Florists use the Bloemen pilot façade. To see it on the first street, open `/?seed=bloemen#navigate-city` and look left as you walk from the starting point. The single shared WebP includes the flower display, flush right-hand door, upper windows and curved gable. The door anchor and gable profile are measured in image pixels in `src/city/bloemen.ts`. A shallow solid parapet and a pitched roof give the skyline depth from side streets.
 
 ## Rendering and validation
 
-The renderer batches repeated geometry and shares eight house elevations and six tenant overlays throughout the neighborhood. The static shadow map renders once, and the scene rests when input settles. React loads the renderer on entry to Navigate City.
+The renderer batches repeated geometry and shares eight procedural house elevations, five tenant overlays and a florist façade throughout the neighborhood. The static shadow map renders once, and the scene rests when input settles. React loads the renderer on entry to Navigate City.
 
 Run `node --experimental-strip-types tests/layout.mjs` to validate 1,000 seeds without a browser. It checks connectivity, collision-free routes to doors, challenge targets, seed reproducibility, variety and the left turn relative to camera heading.
 

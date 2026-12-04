@@ -1,16 +1,39 @@
+import { bloemen } from "./bloemen";
 import * as T from "three";
 import { createFacade, bricks, tenants } from "./facades";
 import type { Building } from "./layout";
 import type { Shop } from "./tasks";
 import type { Batches } from "./batches";
-export function createBuilder(batch: Batches) {
+export function createBuilder(batch: Batches, invalidate: () => void) {
   const { cube, pane, add, geo, material, palette } = batch;
   const front = bricks.map((_, i) => material("white", createFacade(i)));
   const shops = new Map(
-    Object.keys(tenants).map((key) => [
-      key as Shop,
-      material("white", createFacade(0, key as Shop)),
-    ]),
+    Object.keys(tenants)
+      .filter((key) => key !== "florist")
+      .map((key) => [
+        key as Shop,
+        material("white", createFacade(0, key as Shop)),
+      ]),
+  );
+  const flowerTexture = new T.TextureLoader().load(
+    "/facades/bloemen.webp",
+    invalidate,
+  );
+  flowerTexture.colorSpace = T.SRGBColorSpace;
+  flowerTexture.anisotropy = 4;
+  const flowerFront = material("white", flowerTexture);
+  flowerFront.alphaTest = 0.5;
+  const profile = new T.Shape();
+  profile.moveTo(-0.5, 0);
+  for (const [px, py] of bloemen.profile)
+    profile.lineTo(
+      px / bloemen.width - 0.5,
+      (bloemen.eaveY - py) / bloemen.eaveY,
+    );
+  profile.lineTo(0.5, 0);
+  profile.closePath();
+  const parapet = geo(
+    new T.ExtrudeGeometry(profile, { depth: 1, bevelEnabled: false }),
   );
   const roofShape = new T.Shape();
   roofShape.moveTo(-0.5, 0);
@@ -73,7 +96,57 @@ export function createBuilder(batch: Batches) {
         m,
       );
     }
-    part(cube, 0, height / 2, 0, width, height, depth, brick);
+    part(
+      cube,
+      0,
+      height / 2,
+      0,
+      width,
+      height,
+      depth,
+      shop === "florist" ? "#965c47" : brick,
+    );
+    if (corner) {
+      add(
+        pane,
+        x + corner * c * (width / 2 + 0.012),
+        height / 2,
+        z - corner * s * (width / 2 + 0.012),
+        depth,
+        height,
+        1,
+        "white",
+        yaw + (corner * Math.PI) / 2,
+        front[style],
+      );
+    }
+    if (shop === "florist") {
+      const facadeHeight = height / (1 - bloemen.eaveY / bloemen.height);
+      const crest = facadeHeight - height;
+      part(
+        pitched,
+        0,
+        height,
+        -depth / 2,
+        width,
+        crest * 0.68,
+        depth,
+        "#604a41",
+      );
+      part(parapet, 0, height, depth / 2 - 0.18, width, crest, 0.18, "#c8b296");
+      part(
+        pane,
+        0,
+        facadeHeight / 2,
+        depth / 2 + 0.014,
+        width,
+        facadeHeight,
+        1,
+        "white",
+        flowerFront,
+      );
+      return;
+    }
     part(
       pane,
       0,
@@ -155,20 +228,6 @@ export function createBuilder(batch: Batches) {
         depth + 0.2,
         "#726351",
       );
-    if (corner) {
-      add(
-        pane,
-        x + corner * c * (width / 2 + 0.012),
-        height / 2,
-        z - corner * s * (width / 2 + 0.012),
-        depth,
-        height,
-        1,
-        "white",
-        yaw + (corner * Math.PI) / 2,
-        front[style],
-      );
-    }
     if (!shop) return;
     const ground = (height * 274) / 768;
     part(

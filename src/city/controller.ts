@@ -16,6 +16,7 @@ import {
   contains,
   canStand,
   playerRadius,
+  entranceSetback,
   type Point,
 } from "./layout";
 
@@ -56,7 +57,7 @@ export function enterStreet(
     px = 0,
     py = 0;
   const held = new Map<string, Motion>();
-  const world = createWorld(scene, city);
+  const world = createWorld(scene, city, invalidate);
   function invalidate() {
     if (!disposed && !frame && !document.hidden)
       frame = requestAnimationFrame(draw);
@@ -124,11 +125,11 @@ export function enterStreet(
         const patch = new Mesh(patchGeometry, patchMaterial);
         // Mark the sidewalk portion of the accepted strip, aligned with its façade.
         const sidewalkDepth = 2 - playerRadius;
-        const outward = shop.depth / 2 + playerRadius + sidewalkDepth / 2;
+        const outward = playerRadius + sidewalkDepth / 2 - entranceSetback;
         patch.position.set(
-          shop.x + Math.sin(shop.yaw) * outward,
+          shop.entrance.x + Math.sin(shop.yaw) * outward,
           0.13,
-          shop.z + Math.cos(shop.yaw) * outward,
+          shop.entrance.z + Math.cos(shop.yaw) * outward,
         );
         patch.rotation.order = "YXZ";
         patch.rotation.set(-Math.PI / 2, shop.yaw, 0);
