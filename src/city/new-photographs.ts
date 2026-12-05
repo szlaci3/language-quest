@@ -127,7 +127,21 @@ export const atelier = {
   ],
 } as const;
 
+// The window-and-door portion is 490 px. The rest is an optional brick extension.
+export const adjustableHouse = {
+  filename: "house-adjustable.webp",
+  width: 490,
+  imageWidth: 908,
+  height: 1291,
+  doorX: 277,
+  groundFloorY: 806,
+  eaveY: 0,
+  sideColor: "#805c4d",
+  profile: [],
+} as const;
+
 export const residences = {
+  adjustable: adjustableHouse,
   brick: {
     filename: "house-brick.webp",
     width: 673,

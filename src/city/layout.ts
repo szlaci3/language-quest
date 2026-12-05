@@ -1,5 +1,5 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
-import { residences } from "./new-photographs.ts";
+import { adjustableHouse, residences } from "./new-photographs.ts";
 import { photographs, storefrontScale } from "./photographs.ts";
 import {
   frontage,
@@ -19,7 +19,9 @@ export const halfStreet = 6;
 export const entranceSetback = 1.2;
 const depth = residentialFrontage;
 const blockInset = halfStreet + depth;
-const houseStyles = Object.keys(residences) as (keyof typeof residences)[];
+const houseStyles = ["brick", "plaster", "corner"] as const;
+const adjustableWallWidth =
+  residentialFrontage * (adjustableHouse.imageWidth / adjustableHouse.width - 1);
 export interface Junction extends Point {
   id: string;
   kind: "crossroads" | "tee" | "bend" | "end";
@@ -52,6 +54,7 @@ export interface Building extends Point {
   sideMirrored: boolean;
   shop: Shop | null;
   residence?: keyof typeof residences;
+  wallExtension?: number;
   bounds: Bounds;
   entrance: Point;
   streetPoint: Point;
@@ -362,11 +365,20 @@ export function generateCity(seed: string) {
         const neighbor = nearStart ? bookIndex - 1 : bookIndex + 1;
         [fronts[bookIndex], fronts[neighbor]] = [fronts[neighbor], fronts[bookIndex]];
       }
-      // Keep the sole end gap away from the challenge junction.
-      let along = blockInset + (nearStart ? 0 : row.gap);
+      // Move one house next to the end gap so its optional wall can close it.
+      const endHome = nearStart ? fronts.lastIndexOf(null) : fronts.indexOf(null);
+      const extension = endHome !== -1 ? Math.min(row.gap, adjustableWallWidth) : 0;
+      const gapAtEnd = nearStart ? fronts.length - 1 : 0;
+      if (extension > 0) {
+        fronts.splice(endHome, 1);
+        fronts.splice(gapAtEnd, 0, null);
+      }
+      // Keep any remaining end gap away from the challenge junction.
+      let along = blockInset + (nearStart ? 0 : row.gap - extension);
       const offset = side * (halfStreet + depth / 2);
       for (const [i, shop] of fronts.entries()) {
-        const width = frontage(shop);
+        const extra = i === gapAtEnd ? extension : 0;
+        const width = frontage(shop) + extra;
         const t = along + width / 2;
         add(
           e.id + "/" + side + "/" + i,
@@ -379,6 +391,11 @@ export function generateCity(seed: string) {
         );
         const building = buildings[buildings.length - 1];
         building.shop = shop;
+        if (!shop && (extra > 0 || building.style === 0)) {
+          building.residence = "adjustable";
+          building.wallExtension = extra;
+          building.frontMirrored = extra > 0 && (nearStart ? 1 : -1) !== side;
+        }
         if (shop === "bakery") bakery = building;
         if (shop === "bookshop") bookshop = building;
         along += width;
@@ -393,8 +410,9 @@ export function generateCity(seed: string) {
     if (!asset) throw new Error("Missing image façade for " + b.id);
     b.facadeWidth = business
       ? business.width * storefrontScale(business)
-      : residentialFrontage;
-    const doorOffset = b.facadeWidth * (asset.doorX / asset.width - 0.5);
+      : residentialFrontage + (b.wallExtension ?? 0);
+    const metersPerPixel = business ? storefrontScale(business) : residentialFrontage / asset.width;
+    const doorOffset = asset.doorX * metersPerPixel - b.facadeWidth / 2;
     if (b.corner) {
       // The front meets the corner at local X = corner. On the side it
       // meets at local X = -corner, so the two images use opposite orientations.
@@ -408,7 +426,6 @@ export function generateCity(seed: string) {
     b.entrance.z += dz;
     b.streetPoint.x += dx;
     b.streetPoint.z += dz;
-    const metersPerPixel = business ? storefrontScale(business) : b.facadeWidth / asset.width;
     b.height =
       (asset.height - asset.eaveY) * metersPerPixel + (business?.baseY ?? 0);
   }

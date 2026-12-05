@@ -1,5 +1,5 @@
 import { maximumBlockGap } from "../src/city/street-packing.ts";
-import { residences } from "../src/city/new-photographs.ts";
+import { adjustableHouse, residences } from "../src/city/new-photographs.ts";
 import assert from "node:assert/strict";
 import { generateCity, canStand, contains, halfStreet, residentialFrontage } from "../src/city/layout.ts";
 import { photographs, storefrontHeight, storefrontScale } from "../src/city/photographs.ts";
@@ -17,6 +17,7 @@ const cafe = photographs.cafe;
 const cafeScale = storefrontScale(cafe);
 let longestFirstTask = 0;
 let largestGap = 0;
+const croppedWalls = new Set();
 function check(seed) {
   const city = generateCity(seed);
   const { junctions, streets, spawn, buildings, landmarks } = city;
@@ -117,7 +118,20 @@ function check(seed) {
       assert(localSideDoor * b.corner > 0);
     }
     if (b.kind === "row") assert.equal(b.width, b.facadeWidth);
-    if (b.residence) {
+    if (b.residence === "adjustable") {
+      const wall = b.wallExtension;
+      const scale = residentialFrontage / adjustableHouse.width;
+      const maxWall = (adjustableHouse.imageWidth - adjustableHouse.width) * scale;
+      assert(wall >= 0 && wall <= maxWall);
+      assert(Math.abs(b.facadeWidth - residentialFrontage - wall) < 1e-10);
+      assert(Math.abs(b.height - adjustableHouse.height * scale) < 1e-10);
+      assert(Math.abs((adjustableHouse.height - adjustableHouse.groundFloorY) * scale - storefrontHeight) < 1e-10);
+      const door = (b.entrance.x - b.x) * Math.cos(b.yaw) -
+        (b.entrance.z - b.z) * Math.sin(b.yaw);
+      const expected = adjustableHouse.doorX * scale - b.facadeWidth / 2;
+      assert(Math.abs(door - (b.frontMirrored ? -expected : expected)) < 1e-10);
+      if (wall > 0) croppedWalls.add(b.frontMirrored);
+    } else if (b.residence) {
       const house = residences[b.residence];
       const aspect = (house.height - house.eaveY) / house.width;
       assert.equal(b.facadeWidth, residentialFrontage);
@@ -197,7 +211,8 @@ function check(seed) {
 }
 for (let i = 0; i < 1000; i++) check(String(i));
 assert.equal(starts.size, 3);
-assert.deepEqual(cornerStyles, new Set(Object.keys(residences)));
+assert.deepEqual(cornerStyles, new Set(["brick", "plaster", "corner"]));
+assert.deepEqual(croppedWalls, new Set([true, false]));
 assert(bakeryLots.size >= 8 && bookLots.size >= 8);
 assert([...skins.values()].every((v) => v.size === 8));
 assert.equal(shopStreets.size, 6);

@@ -1,5 +1,6 @@
 import { photographs, type PhotoElevation } from "./photographs";
-import { residences } from "./new-photographs";
+import { adjustableHouse, residences } from "./new-photographs";
+import { residentialFrontage } from "./street-packing";
 import * as T from "three";
 import type { Building } from "./layout";
 import type { Batches } from "./batches";
@@ -37,6 +38,19 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
   const mirroredPane = geo(pane.clone());
   const uv = mirroredPane.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const adjustablePanes = new Map<string, T.BufferGeometry>();
+  function adjustablePane(width: number, mirrored: boolean) {
+    const fullWidth = residentialFrontage * adjustableHouse.imageWidth / adjustableHouse.width;
+    const fraction = Math.min(1, width / fullWidth);
+    const key = fraction.toFixed(8) + "/" + mirrored;
+    const cached = adjustablePanes.get(key);
+    if (cached) return cached;
+    const geometry = geo((mirrored ? mirroredPane : pane).clone());
+    const uv = geometry.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * fraction);
+    adjustablePanes.set(key, geometry);
+    return geometry;
+  }
   const hip = geo(new T.BufferGeometry());
   hip.setAttribute("position", new T.Float32BufferAttribute([
     -0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, -0.5,
@@ -149,7 +163,9 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     if (residence === "corner")
       part(hip, 0, height, 0, facadeWidth, 2.45 * facadeWidth / 8.37, depth, "#515861");
     part(
-      frontMirrored ? mirroredPane : pane,
+      residence === "adjustable"
+        ? adjustablePane(facadeWidth, frontMirrored)
+        : frontMirrored ? mirroredPane : pane,
       0,
       base + facadeHeight / 2,
       depth / 2 + 0.014,
