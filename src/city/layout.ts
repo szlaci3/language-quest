@@ -1,6 +1,6 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
 import { koffiehuis } from "./koffiehuis.ts";
-import { bloemen } from "./bloemen.ts";
+import { photographs } from "./photographs.ts";
 import type { Shop } from "./tasks";
 export type Point = { x: number; z: number };
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -328,11 +328,11 @@ export function generateCity(seed: string) {
       );
   }
   for (const shop of buildings) {
-    if (shop.shop !== "florist" && shop.shop !== "cafe") continue;
-    const asset = shop.shop === "cafe" ? koffiehuis : bloemen;
-    if (shop.shop === "cafe") {
+    const asset = shop.shop && photographs[shop.shop];
+    if (!asset) continue;
+    if (asset.frontage !== undefined) {
       // Keep the photographed frontage at its authored width on larger lots.
-      shop.width = koffiehuis.frontage;
+      shop.width = asset.frontage;
       const alongX = Math.abs(Math.cos(shop.yaw)) > 0.5;
       shop.bounds = bounds(
         shop,

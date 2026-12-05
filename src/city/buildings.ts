@@ -1,5 +1,4 @@
-import { bloemen } from "./bloemen";
-import { koffiehuis } from "./koffiehuis";
+import { photographs, type FacadePhoto } from "./photographs";
 import * as T from "three";
 import { createFacade, bricks, tenants } from "./facades";
 import type { Building } from "./layout";
@@ -10,18 +9,15 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
   const front = bricks.map((_, i) => material("white", createFacade(i)));
   const shops = new Map(
     Object.keys(tenants)
-      .filter((key) => key !== "florist" && key !== "cafe")
+      .filter((key) => !photographs[key as Shop])
       .map((key) => [
         key as Shop,
         material("white", createFacade(0, key as Shop)),
       ]),
   );
-  function photograph(
-    asset: typeof bloemen | typeof koffiehuis,
-    filename: string,
-  ) {
+  function photograph(asset: FacadePhoto) {
     const texture = new T.TextureLoader().load(
-      "/facades/" + filename,
+      "/facades/" + asset.filename,
       invalidate,
     );
     texture.colorSpace = T.SRGBColorSpace;
@@ -42,10 +38,9 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
       ),
     };
   }
-  const photos = {
-    florist: photograph(bloemen, "bloemen.webp"),
-    cafe: photograph(koffiehuis, "koffiehuis.webp"),
-  };
+  const photos = new Map(
+    Object.entries(photographs).map(([shop, asset]) => [shop, photograph(asset)]),
+  );
   const roofShape = new T.Shape();
   roofShape.moveTo(-0.5, 0);
   roofShape.lineTo(0.5, 0);
@@ -83,6 +78,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     const s = Math.sin(yaw),
       c = Math.cos(yaw),
       brick = bricks[style];
+    const photo = shop && photos.get(shop);
     function part(
       g: T.BufferGeometry,
       lx: number,
@@ -115,7 +111,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
       width,
       height,
       depth,
-      shop === "florist" || shop === "cafe" ? "#965c47" : brick,
+      photo ? photo.asset.sideColor : brick,
     );
     if (corner) {
       add(
@@ -131,11 +127,11 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         front[style],
       );
     }
-    if (shop === "florist" || shop === "cafe") {
-      const { asset, front, parapet } = photos[shop];
+    if (photo) {
+      const { asset, front, parapet } = photo;
       const facadeHeight = height / (1 - asset.eaveY / asset.height);
       const crest = facadeHeight - height;
-      if (shop === "florist") {
+      if (asset.pitchedRoof) {
         part(
           pitched,
           0,
