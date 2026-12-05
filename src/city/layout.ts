@@ -7,6 +7,7 @@ import {
   standardBlockFrontage,
   longBlockFrontage,
   marketBlockFrontage,
+  maximumBlockGap,
   packBlock,
   type BlockRows,
 } from "./street-packing.ts";
@@ -189,6 +190,12 @@ export function generateCity(seed: string) {
     tenants = random(seed + "/businesses"),
     route = random(seed + "/route");
   const buildings: Building[] = [];
+  const closedFrontages: {
+    junction: Junction;
+    nx: number;
+    nz: number;
+    houses: Building[];
+  }[] = [];
   function add(
     id: string,
     e: Street,
@@ -238,6 +245,7 @@ export function generateCity(seed: string) {
     });
   }
   for (const n of junctions) {
+    const cornerStart = buildings.length;
     const arms = n.streets.map((id) => {
       const e = street(id),
         sign = e.from === n.id ? 1 : -1;
@@ -264,6 +272,7 @@ export function generateCity(seed: string) {
           side,
         );
       }
+    const corners = buildings.slice(cornerStart);
     for (const [dx, dz] of [
       [1, 0],
       [-1, 0],
@@ -271,6 +280,7 @@ export function generateCity(seed: string) {
       [0, -1],
     ]) {
       if (arms.some((a) => a.dx === dx && a.dz === dz)) continue;
+      const capStart = buildings.length;
       for (const side of [-1, 1]) {
         add(
           n.id + "/end/" + dx + "/" + dz + "/" + side,
@@ -285,12 +295,18 @@ export function generateCity(seed: string) {
           { x: n.x, z: n.z },
         );
       }
+      const yaw = Math.atan2(-dx, -dz);
+      closedFrontages.push({
+        junction: n,
+        nx: -dx,
+        nz: -dz,
+        houses: [
+          ...corners.filter((b) => !b.corner && Math.cos(b.yaw - yaw) > 0.99),
+          ...buildings.slice(capStart),
+        ],
+      });
     }
   }
-  const landmarks = starts.map(({ origin, landmark }) => {
-    const b = buildings.find((b) => b.id.startsWith(origin + "/corner/"))!;
-    return { id: landmark, building: b.id, junction: origin, x: b.x, z: b.z };
-  });
   const start = choose(starts, route),
     origin = node(start.origin),
     junction = node(start.junction);
@@ -402,6 +418,60 @@ export function generateCity(seed: string) {
       }
     }
   }
+  const rows = buildings.filter((b) => b.kind === "row");
+  for (const { junction: n, nx, nz, houses } of closedFrontages) {
+    // At a missing street arm the end cap and the facing houses form one terrace.
+    const along = (b: Point) => (b.x - n.x) * nz - (b.z - n.z) * nx;
+    houses.sort((a, b) => along(a) - along(b));
+    const first = houses[0];
+    const last = houses[houses.length - 1];
+    const start = along(first) - first.width / 2;
+    const end = along(last) + last.width / 2;
+    const centerLine = (first.x - n.x) * nx + (first.z - n.z) * nz;
+    const neighbors = rows.filter((b) =>
+      n.streets.includes(b.street) &&
+      Math.cos(b.yaw - first.yaw) > 0.99 &&
+      Math.abs((b.x - n.x) * nx + (b.z - n.z) * nz - centerLine) < 1e-8,
+    );
+    let leftGap = 0;
+    let rightGap = 0;
+    for (const b of neighbors) {
+      const left = start - (along(b) + b.width / 2);
+      const right = along(b) - b.width / 2 - end;
+      if (left > 1e-8 && left <= maximumBlockGap + 1e-8) leftGap = left;
+      if (right > 1e-8 && right <= maximumBlockGap + 1e-8) rightGap = right;
+    }
+    const remainder = end - start - houses.length * residentialFrontage;
+    const extendLeft = first.style % 2 === 0;
+    let cursor = start - leftGap;
+    for (const b of houses) {
+      const extra = (b === first ? leftGap : 0) +
+        (b === last ? rightGap : 0) +
+        (b === (extendLeft ? first : last) ? remainder : 0);
+      b.width = residentialFrontage + extra;
+      const center = cursor + b.width / 2;
+      cursor += b.width;
+      const shift = center - along(b);
+      b.x += shift * nz;
+      b.z -= shift * nx;
+      b.entrance.x += shift * nz;
+      b.entrance.z -= shift * nx;
+      b.streetPoint = { x: n.x + center * nz, z: n.z - center * nx };
+      b.bounds = bounds(
+        b, b, nx ? depth / 2 : b.width / 2, nx ? b.width / 2 : depth / 2,
+      );
+      if (extra > 1e-8) {
+        b.residence = "adjustable";
+        b.wallExtension = extra;
+        b.frontMirrored = b === first;
+      }
+    }
+  }
+
+  const landmarks = starts.map(({ origin, landmark }) => {
+    const b = buildings.find((b) => b.id.startsWith(origin + "/corner/"))!;
+    return { id: landmark, building: b.id, junction: origin, x: b.x, z: b.z };
+  });
   for (const b of buildings) {
     const business = b.shop ? photographs[b.shop] : undefined;
     if (!b.shop && !b.residence)

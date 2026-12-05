@@ -87,6 +87,41 @@ function check(seed) {
     }
     assert(gaps <= 1, e.id + " has more than one end gap");
   }
+  for (const n of junctions) {
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const connected = n.streets.some((id) => {
+        const e = streets.find((street) => street.id === id);
+        const other = node(e.from === n.id ? e.to : e.from);
+        return (other.x - n.x) * dx + (other.z - n.z) * dz > 0;
+      });
+      if (connected) continue;
+      const yaw = Math.atan2(-dx, -dz);
+      const along = (b) => (b.z - n.z) * dx - (b.x - n.x) * dz;
+      const terrace = buildings
+        .filter((b) => b.id.startsWith(n.id + "/") && !b.corner &&
+          Math.cos(b.yaw - yaw) > 0.99)
+        .sort((a, b) => along(a) - along(b));
+      const first = terrace[0];
+      const last = terrace.at(-1);
+      const start = along(first) - first.width / 2;
+      const end = along(last) + last.width / 2;
+      assert(start <= -halfStreet + 1e-8 && end >= halfStreet - 1e-8);
+      assert(terrace.some((b) => Math.abs(along(b)) < b.width / 2 - 1e-8));
+      for (let i = 1; i < terrace.length; i++) {
+        const a = terrace[i - 1], b = terrace[i];
+        assert(Math.abs(along(b) - along(a) - (a.width + b.width) / 2) < 1e-8);
+      }
+      for (const b of buildings) {
+        if (b.kind !== "row" || !n.streets.includes(b.street) ||
+            Math.cos(b.yaw - yaw) < 0.99) continue;
+        const line = (b.x - n.x) * dx + (b.z - n.z) * dz;
+        if (Math.abs(line - halfStreet - residentialFrontage / 2) > 1e-8) continue;
+        const gap = Math.max(start - along(b) - b.width / 2, along(b) - b.width / 2 - end);
+        assert(gap >= -1e-8);
+        assert(gap <= 1e-8 || gap > maximumBlockGap);
+      }
+    }
+  }
   const corners = buildings.filter((b) => b.corner);
   assert(corners.length > 0);
   for (const corner of corners) {

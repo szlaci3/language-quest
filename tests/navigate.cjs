@@ -55,7 +55,9 @@ module.exports = async ({ page, dir, checkRenderer, report }) => {
   await page.keyboard.down("w");
   await page.waitForFunction((b) => {
     const p = JSON.parse(document.querySelector("canvas").dataset.pose);
-    return Math.hypot(b.x - p.x, b.z - p.z) < b.depth / 2 + 0.7;
+    const distance = (p.x - b.x) * Math.sin(b.yaw) +
+      (p.z - b.z) * Math.cos(b.yaw);
+    return distance < b.depth / 2 + 0.7;
   }, bakery);
   await page.waitForTimeout(550);
   const wall = await pose();
@@ -63,7 +65,10 @@ module.exports = async ({ page, dir, checkRenderer, report }) => {
   await page.keyboard.up("w");
   const q = await pose();
   assert(Math.hypot(q.x - wall.x, q.z - wall.z) < 0.1);
-  assert(Math.hypot(q.x - bakery.x, q.z - bakery.z) > bakery.depth / 2);
+  const wallDistance =
+    (q.x - bakery.x) * Math.sin(bakery.yaw) +
+    (q.z - bakery.z) * Math.cos(bakery.yaw);
+  assert(wallDistance > bakery.depth / 2);
   report.wall = wall;
   await page.getByRole("button", { name: "Walk again" }).click();
   await reset();
