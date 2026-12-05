@@ -4,6 +4,7 @@ import * as T from "three";
 import { brickwork } from "./facades";
 import { createBatches } from "./batches";
 import { createBuilder } from "./buildings";
+import { pavementHeight } from "./street-level";
 import { halfStreet, type CityLayout } from "./layout";
 export function createWorld(
   scene: T.Scene,
@@ -61,7 +62,7 @@ export function createWorld(
         add(
           pane,
           a.x + t * e.dx + s * e.dz,
-          0.124,
+          pavementHeight,
           a.z + t * e.dz - s * e.dx,
           e.dx ? tile : 2,
           e.dz ? tile : 2,

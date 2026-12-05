@@ -82,9 +82,10 @@ function check(seed) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
     const photo = photographs[b.shop];
     if (photo) {
-      const facadeHeight = b.height * photo.height / (photo.height - photo.eaveY);
+      const base = photo.baseY ?? 0;
+      const facadeHeight = (b.height - base) * photo.height / (photo.height - photo.eaveY);
       assert(Math.abs(b.width / facadeHeight - photo.width / photo.height) < 1e-10);
-      assert(Math.abs(facadeHeight * (photo.height - photo.storefrontTopY) / photo.height - storefrontHeight) < 1e-10);
+      assert(Math.abs(facadeHeight * (photo.height - photo.storefrontTopY) / photo.height + base - storefrontHeight) < 1e-10);
       const doorFraction = photo.doorX / photo.width;
       for (const point of [b.entrance, b.streetPoint]) {
         const across =

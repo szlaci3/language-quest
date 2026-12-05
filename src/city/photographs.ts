@@ -68,6 +68,7 @@ export interface PhotoElevation {
   height: number;
   doorX: number;
   eaveY: number;
+  baseY?: number;
   profile: readonly (readonly [number, number])[];
   sideColor: string;
   pitchedRoof?: boolean;
@@ -75,6 +76,11 @@ export interface PhotoElevation {
 
 export interface FacadePhoto extends PhotoElevation {
   storefrontTopY: number;
+}
+
+export function storefrontScale(photo: FacadePhoto) {
+  return (storefrontHeight - (photo.baseY ?? 0)) /
+    (photo.height - photo.storefrontTopY);
 }
 
 export const photographs: Partial<Record<Shop, FacadePhoto>> = {

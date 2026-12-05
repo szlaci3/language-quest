@@ -1,3 +1,5 @@
+import { pavementHeight } from "./street-level.ts";
+
 export const deBakkerij = {
   filename: "de-bakkerij.webp",
   width: 673,
@@ -59,10 +61,11 @@ export const deBakkerij = {
 
 export const fietsenwinkel = {
   filename: "fietsenwinkel.webp",
-  width: 837,
-  height: 1359,
-  doorX: 725,
-  storefrontTopY: 874,
+  width: 990,
+  height: 1843,
+  doorX: 857,
+  storefrontTopY: 1176,
+  baseY: pavementHeight,
   eaveY: 0,
   sideColor: "#976e4d",
   profile: [],

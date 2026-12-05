@@ -148,8 +148,9 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     }
     if (photo) {
       const { asset, front, parapet } = photo;
-      const facadeHeight = height / (1 - asset.eaveY / asset.height);
-      const crest = facadeHeight - height;
+      const base = asset.baseY ?? 0;
+      const facadeHeight = (height - base) / (1 - asset.eaveY / asset.height);
+      const crest = facadeHeight + base - height;
       if (asset.pitchedRoof) {
         part(
           pitched,
@@ -169,7 +170,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
       part(
         pane,
         0,
-        facadeHeight / 2,
+        base + facadeHeight / 2,
         depth / 2 + 0.014,
         width,
         facadeHeight,

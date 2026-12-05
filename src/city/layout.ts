@@ -1,6 +1,6 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
 import { residences } from "./new-photographs.ts";
-import { photographs, storefrontHeight } from "./photographs.ts";
+import { photographs, storefrontScale } from "./photographs.ts";
 import type { Shop } from "./tasks";
 export type Point = { x: number; z: number };
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -143,9 +143,7 @@ function choose<T>(items: readonly T[], rng: () => number): T {
 }
 function photographedWidth(shop: Shop | null) {
   const photo = shop && photographs[shop];
-  return photo
-    ? (storefrontHeight * photo.width) / (photo.height - photo.storefrontTopY)
-    : undefined;
+  return photo ? photo.width * storefrontScale(photo) : undefined;
 }
 
 export function generateCity(seed: string) {
@@ -331,13 +329,16 @@ export function generateCity(seed: string) {
     const widths = row.buildings.map((lot) =>
       lot === building ? width : fixedWidth(lot),
     );
+    return fitsWidths(row.width, widths);
+  }
+  function fitsWidths(availableWidth: number, widths: (number | undefined)[]) {
     const used = widths.reduce<number>(
       (sum, lotWidth) => sum + (lotWidth ?? minimumFrontage),
       0,
     );
     return (
-      used <= row.width &&
-      (widths.includes(undefined) || row.width - used <= 2 * maximumEndClearance)
+      used <= availableWidth &&
+      (widths.includes(undefined) || availableWidth - used <= 2 * maximumEndClearance)
     );
   }
   const bakery = choose(
@@ -408,14 +409,17 @@ export function generateCity(seed: string) {
     });
     if (
       !row ||
-      row.buildings.some((lot) => lot.shop) ||
-      row.width - extension < minimumFrontage * row.buildings.length
+      !fitsWidths(row.width - extension, row.buildings.map(fixedWidth))
     )
       return [];
     return [{ b, e, row, start }];
   });
-  const nearbyCorners = corners.filter(({ e }) => nearbyStreets.has(e.id));
-  const corner = (nearbyCorners.length ? nearbyCorners : corners)[0];
+  const residentialCorners = corners.filter(({ row }) =>
+    row.buildings.every((lot) => !lot.shop),
+  );
+  const candidates = residentialCorners.length ? residentialCorners : corners;
+  const nearbyCorners = candidates.filter(({ e }) => nearbyStreets.has(e.id));
+  const corner = (nearbyCorners.length ? nearbyCorners : candidates)[0];
   if (corner) {
     const { b, e, row, start } = corner;
     b.residence = "corner";
@@ -454,7 +458,7 @@ export function generateCity(seed: string) {
     }
   }
   for (const shop of buildings) {
-    const business = shop.shop && photographs[shop.shop];
+    const business = shop.shop ? photographs[shop.shop] : undefined;
     const asset = shop.residence ? residences[shop.residence] : business;
     if (!asset) continue;
     const offset = shop.width * (asset.doorX / asset.width - 0.5);
@@ -464,10 +468,9 @@ export function generateCity(seed: string) {
     shop.entrance.z += dz;
     shop.streetPoint.x += dx;
     shop.streetPoint.z += dz;
-    const metersPerPixel = business
-      ? storefrontHeight / (business.height - business.storefrontTopY)
-      : 0.01;
-    shop.height = (asset.height - asset.eaveY) * metersPerPixel;
+    const metersPerPixel = business ? storefrontScale(business) : 0.01;
+    shop.height =
+      (asset.height - asset.eaveY) * metersPerPixel + (business?.baseY ?? 0);
   }
   return {
     seed,
