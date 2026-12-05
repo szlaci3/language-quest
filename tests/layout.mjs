@@ -1,3 +1,4 @@
+import { residences } from "../src/city/new-photographs.ts";
 import assert from "node:assert/strict";
 import { generateCity, canStand, contains } from "../src/city/layout.ts";
 import { photographs, storefrontHeight } from "../src/city/photographs.ts";
@@ -64,7 +65,7 @@ function check(seed) {
       }
     }
   }
-  const corners = buildings.filter((b) => b.residence === "corner");
+  const corners = buildings.filter((b) => b.residence === "corner" && b.width > b.depth);
   assert.equal(corners.length, 1);
   const [corner] = corners;
   assert.equal(corner.width, 8.37);
@@ -81,6 +82,13 @@ function check(seed) {
   for (const b of buildings) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
     const photo = photographs[b.shop];
+    assert(photo || b.residence, "Missing image façade for " + b.id);
+    if (b.corner) assert.equal(b.residence, "corner");
+    if (b.residence) {
+      const house = residences[b.residence];
+      const aspect = (house.height - house.eaveY) / house.width;
+      assert(Math.abs(b.height / b.width - aspect) < 1e-10);
+    }
     if (photo) {
       const base = photo.baseY ?? 0;
       const facadeHeight = (b.height - base) * photo.height / (photo.height - photo.eaveY);

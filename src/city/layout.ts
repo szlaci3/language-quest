@@ -272,18 +272,20 @@ export function generateCity(seed: string) {
       [0, -1],
     ]) {
       if (arms.some((a) => a.dx === dx && a.dz === dz)) continue;
-      add(
-        n.id + "/end/" + dx + "/" + dz,
-        arms[0].e,
-        n.x + dx * (halfStreet + depth / 2),
-        n.z + dz * (halfStreet + depth / 2),
-        -dx,
-        -dz,
-        halfStreet * 2,
-        "end",
-        0,
-        { x: n.x, z: n.z },
-      );
+      for (const side of [-1, 1]) {
+        add(
+          n.id + "/end/" + dx + "/" + dz + "/" + side,
+          arms[0].e,
+          n.x + dx * (halfStreet + depth / 2) + side * dz * halfStreet / 2,
+          n.z + dz * (halfStreet + depth / 2) - side * dx * halfStreet / 2,
+          -dx,
+          -dz,
+          halfStreet,
+          "end",
+          0,
+          { x: n.x, z: n.z },
+        );
+      }
     }
   }
   const landmarks = starts.map(({ origin, landmark }) => {
@@ -432,7 +434,7 @@ export function generateCity(seed: string) {
   for (const row of rows) {
     let previous: Building["residence"];
     for (const b of row.buildings) {
-      // The procedural buildings fill the remaining frontage on each street.
+      // Prefer the authored residential width wherever it fits the row.
       if (!b.shop && fits(b, residences.brick.width / 100)) {
         b.residence =
           previous === "brick" || (previous !== "plaster" && b.style % 2 === 0)
@@ -457,19 +459,32 @@ export function generateCity(seed: string) {
       along += width;
     }
   }
-  for (const shop of buildings) {
-    const business = shop.shop ? photographs[shop.shop] : undefined;
-    const asset = shop.residence ? residences[shop.residence] : business;
-    if (!asset) continue;
-    const offset = shop.width * (asset.doorX / asset.width - 0.5);
-    const dx = Math.cos(shop.yaw) * offset,
-      dz = -Math.sin(shop.yaw) * offset;
-    shop.entrance.x += dx;
-    shop.entrance.z += dz;
-    shop.streetPoint.x += dx;
-    shop.streetPoint.z += dz;
-    const metersPerPixel = business ? storefrontScale(business) : 0.01;
-    shop.height =
+  // The remaining non-shop lots reuse residential photos at their fitted widths.
+  for (const row of rows) {
+    for (const [i, b] of row.buildings.entries()) {
+      if (b.shop || b.residence) continue;
+      const before = row.buildings[i - 1]?.residence;
+      const after = row.buildings[i + 1]?.residence;
+      b.residence = before === "brick" || (before !== "plaster" && after === "brick")
+        ? "plaster"
+        : "brick";
+    }
+  }
+  for (const b of buildings) {
+    const business = b.shop ? photographs[b.shop] : undefined;
+    if (!b.shop && !b.residence)
+      b.residence = b.corner ? "corner" : b.style % 2 ? "brick" : "plaster";
+    const asset = b.residence ? residences[b.residence] : business;
+    if (!asset) throw new Error("Missing image façade for " + b.id);
+    const offset = b.width * (asset.doorX / asset.width - 0.5);
+    const dx = Math.cos(b.yaw) * offset;
+    const dz = -Math.sin(b.yaw) * offset;
+    b.entrance.x += dx;
+    b.entrance.z += dz;
+    b.streetPoint.x += dx;
+    b.streetPoint.z += dz;
+    const metersPerPixel = business ? storefrontScale(business) : b.width / asset.width;
+    b.height =
       (asset.height - asset.eaveY) * metersPerPixel + (business?.baseY ?? 0);
   }
   return {
