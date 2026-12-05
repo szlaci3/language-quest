@@ -60,6 +60,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     z,
     yaw,
     width,
+    facadeWidth,
     height,
     depth,
     corner,
@@ -97,16 +98,15 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         m,
       );
     }
-    part(
-      cube,
-      0,
-      height / 2,
-      0,
-      width,
-      height,
-      depth,
-      asset.sideColor,
-    );
+    part(cube, 0, height / 2, 0, facadeWidth, height, depth, asset.sideColor);
+    const infill = (width - facadeWidth) / 2;
+    if (infill > 0.01) {
+      for (const side of [-1, 1]) {
+        const x = side * (facadeWidth + infill) / 2;
+        part(cube, x, 1.15, depth / 2 - 0.17, infill, 2.3, 0.34, "#816c5d");
+        part(cube, x, 2.32, depth / 2 - 0.17, infill, 0.12, 0.42, "#ab9781");
+      }
+    }
     if (corner) {
       add(
         corner < 0 ? mirroredSide : pane,
@@ -130,22 +130,22 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         0,
         height,
         -depth / 2,
-        width,
+        facadeWidth,
         crest * 0.68,
         depth,
         "#604a41",
       );
     }
     if (parapet)
-      part(parapet, 0, height, depth / 2 - 0.18, width, crest, 0.18, "#c8b296");
+      part(parapet, 0, height, depth / 2 - 0.18, facadeWidth, crest, 0.18, "#c8b296");
     if (residence === "corner")
-      part(hip, 0, height, 0, width, 2.45 * width / 8.37, depth, "#515861");
+      part(hip, 0, height, 0, facadeWidth, 2.45 * facadeWidth / 8.37, depth, "#515861");
     part(
       pane,
       0,
       base + facadeHeight / 2,
       depth / 2 + 0.014,
-      width,
+      facadeWidth,
       facadeHeight,
       1,
       "white",

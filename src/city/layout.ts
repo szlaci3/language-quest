@@ -7,6 +7,11 @@ export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 export const halfStreet = 6;
 export const entranceSetback = 1.2;
 const depth = 4.9;
+export const residentialFrontages = {
+  brick: 4.9,
+  plaster: 6.73,
+  corner: depth,
+} as const;
 export interface Junction extends Point {
   id: string;
   kind: "crossroads" | "tee" | "bend" | "end";
@@ -28,6 +33,7 @@ export interface Building extends Point {
   kind: "row" | "corner" | "end";
   street: string;
   width: number;
+  facadeWidth: number;
   depth: number;
   height: number;
   yaw: number;
@@ -186,6 +192,7 @@ export function generateCity(seed: string) {
       kind,
       street: e.id,
       width,
+      facadeWidth: width,
       depth,
       height: 8.3 + art() * 5.4,
       yaw: Math.atan2(nx, nz),
@@ -207,7 +214,12 @@ export function generateCity(seed: string) {
     const a = node(e.from),
       inset = halfStreet + depth,
       available = e.length - 2 * inset;
-    const count = Math.max(2, Math.round(available / 6.4));
+    const homeWidth = residentialFrontages.brick;
+    // Leave room for a narrow shop even on the shortest block.
+    const count = Math.min(
+      Math.round(available / 6.4),
+      1 + Math.floor((available - residentialFrontages.plaster) / homeWidth),
+    );
     for (const side of [-1, 1]) {
       const first = buildings.length;
       const weights = Array.from({ length: count }, () => 0.8 + 0.4 * art()),
@@ -319,17 +331,14 @@ export function generateCity(seed: string) {
   const distance = (b: Building, p: Point) =>
     Math.hypot(b.streetPoint.x - p.x, b.streetPoint.z - p.z);
   // Photo fronts reserve their measured width before the rest of the row is fitted.
-  const minimumFrontage = 3.5;
+  const minimumFrontage = residentialFrontages.brick;
   const maximumEndClearance = 0.1;
-  function fixedWidth(b: Building) {
-    return b.residence ? residences[b.residence].width / 100 : photographedWidth(b.shop);
-  }
   function fits(building: Building, width: number | undefined) {
     if (width === undefined) return true;
     const row = rowByBuilding.get(building);
     if (!row) return false;
     const widths = row.buildings.map((lot) =>
-      lot === building ? width : fixedWidth(lot),
+      lot === building ? width : photographedWidth(lot.shop),
     );
     return fitsWidths(row.width, widths);
   }
@@ -340,7 +349,8 @@ export function generateCity(seed: string) {
     );
     return (
       used <= availableWidth &&
-      (widths.includes(undefined) || availableWidth - used <= 2 * maximumEndClearance)
+      (widths.length === 1 || widths.includes(undefined) ||
+        availableWidth - used <= 2 * maximumEndClearance)
     );
   }
   const bakery = choose(
@@ -397,93 +407,52 @@ export function generateCity(seed: string) {
     }
   }
 
-  // Widen one two-frontage corner inward, preserving its street-facing side.
-  const cornerWidth = residences.corner.width / 100;
-  const extension = cornerWidth - depth;
-  const corners = available.flatMap((b) => {
-    if (!b.corner || b.shop) return [];
-    const e = street(b.street);
-    const start = Math.hypot(b.x - node(e.from).x, b.z - node(e.from).z) < e.length / 2;
-    const row = rows.find((r) => {
-      if (r.street !== e) return false;
-      const front = r.buildings[0];
-      return e.dx ? front.z === b.z : front.x === b.x;
-    });
-    if (
-      !row ||
-      !fitsWidths(row.width - extension, row.buildings.map(fixedWidth))
-    )
-      return [];
-    return [{ b, e, row, start }];
-  });
-  const residentialCorners = corners.filter(({ row }) =>
-    row.buildings.every((lot) => !lot.shop),
-  );
-  const candidates = residentialCorners.length ? residentialCorners : corners;
-  const nearbyCorners = candidates.filter(({ e }) => nearbyStreets.has(e.id));
-  const corner = (nearbyCorners.length ? nearbyCorners : candidates)[0];
-  if (corner) {
-    const { b, e, row, start } = corner;
-    b.residence = "corner";
-    const inset = halfStreet + cornerWidth / 2;
-    fitPosition(b, cornerWidth, start ? inset : e.length - inset, e);
-    if (start) row.start += extension;
-    row.width -= extension;
-  }
-
   for (const row of rows) {
-    let previous: Building["residence"];
-    for (const b of row.buildings) {
-      // Prefer the authored residential width wherever it fits the row.
-      if (!b.shop && fits(b, residences.brick.width / 100)) {
-        b.residence =
-          previous === "brick" || (previous !== "plaster" && b.style % 2 === 0)
-            ? "plaster"
-            : "brick";
-      }
-      previous = b.residence;
+    const shopWidths = row.buildings.map((b) => photographedWidth(b.shop));
+    const homes = row.buildings.filter((b) => !b.shop);
+    const homeWidth = row.width -
+      shopWidths.reduce<number>((sum, width) => sum + (width ?? 0), 0);
+    const extra = homeWidth - homes.length * minimumFrontage;
+    const wideCount = Math.min(
+      homes.length,
+      Math.floor(extra / (residentialFrontages.plaster - minimumFrontage)),
+    );
+    // Spread the wider houses through the row, using the seed to vary their position.
+    const start = homes.length ? homes[0].style % homes.length : 0;
+    for (const [i, b] of homes.entries()) {
+      const current = (i + start) % homes.length;
+      b.residence = Math.floor((current + 1) * wideCount / homes.length) >
+        Math.floor(current * wideCount / homes.length) ? "plaster" : "brick";
     }
-  }
-  for (const row of rows) {
-    const fixed = row.buildings.map(fixedWidth);
-    const flexible = row.buildings.filter((_, i) => fixed[i] === undefined);
-    const availableWidth =
-      row.width - fixed.reduce<number>((sum, width) => sum + (width ?? 0), 0);
-    const extraWidth = availableWidth - flexible.length * minimumFrontage;
-    const flexibleWeight = flexible.reduce((sum, b) => sum + b.width, 0);
-    // All-photo rows may leave a narrow joint at each end.
-    let along = row.start + (flexible.length ? 0 : availableWidth / 2);
+    const masonry = homeWidth -
+      homes.reduce((sum, b) => sum + (b.residence ? residentialFrontages[b.residence] : 0), 0);
+    const singleLot = row.buildings.length === 1;
+    let along = row.start + (homes.length || singleLot ? 0 : masonry / 2);
     for (const [i, b] of row.buildings.entries()) {
-      const width = fixed[i] ?? minimumFrontage + (extraWidth * b.width) / flexibleWeight;
+      const frontage = b.residence ? residentialFrontages[b.residence] : shopWidths[i]!;
+      // Masonry walls fill leftover frontage beside the fixed-width homes.
+      const width = singleLot ? row.width : frontage + (b.residence ? masonry / homes.length : 0);
       fitPosition(b, width, along + width / 2, row.street);
       along += width;
-    }
-  }
-  // The remaining non-shop lots reuse residential photos at their fitted widths.
-  for (const row of rows) {
-    for (const [i, b] of row.buildings.entries()) {
-      if (b.shop || b.residence) continue;
-      const before = row.buildings[i - 1]?.residence;
-      const after = row.buildings[i + 1]?.residence;
-      b.residence = before === "brick" || (before !== "plaster" && after === "brick")
-        ? "plaster"
-        : "brick";
     }
   }
   for (const b of buildings) {
     const business = b.shop ? photographs[b.shop] : undefined;
     if (!b.shop && !b.residence)
-      b.residence = b.corner ? "corner" : b.style % 2 ? "brick" : "plaster";
+      b.residence = b.corner ? "corner" : "brick";
     const asset = b.residence ? residences[b.residence] : business;
     if (!asset) throw new Error("Missing image façade for " + b.id);
-    const offset = b.width * (asset.doorX / asset.width - 0.5);
+    b.facadeWidth = business
+      ? business.width * storefrontScale(business)
+      : residentialFrontages[b.residence!];
+    const offset = b.facadeWidth * (asset.doorX / asset.width - 0.5);
     const dx = Math.cos(b.yaw) * offset;
     const dz = -Math.sin(b.yaw) * offset;
     b.entrance.x += dx;
     b.entrance.z += dz;
     b.streetPoint.x += dx;
     b.streetPoint.z += dz;
-    const metersPerPixel = business ? storefrontScale(business) : b.width / asset.width;
+    const metersPerPixel = business ? storefrontScale(business) : b.facadeWidth / asset.width;
     b.height =
       (asset.height - asset.eaveY) * metersPerPixel + (business?.baseY ?? 0);
   }

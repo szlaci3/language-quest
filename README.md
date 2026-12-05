@@ -19,13 +19,13 @@ Reload for a new arrangement, or open `/?seed=canal#navigate-city` to share a pa
 - Buildings have a stable lot ID, street ID, footprint, elevation style, optional tenant, front-door approach and a point on the street centerline. Landmarks link a named structure to its building and junction.
 - The route identifies its starting pose, bakery, crossroads and side-street bookshop. Bakery placement is constrained to the approach. The designated bookshop lies on the first left branch. Other everyday clues accept any matching business.
 
-The fixed network contains loops. The generator uses separate seeded streams for architecture, route selection and businesses. The scene renders the same building records used for collision and the seven tasks. Most shops use a procedural ground-floor elevation with their Dutch sign and goods. Florists use the Bloemen pilot façade. To see it on the first street, open `/?seed=bloemen#navigate-city` and look left as you walk from the starting point. The single shared WebP includes the flower display, flush right-hand door, upper windows and curved gable. The door anchor and gable profile are measured in image pixels in `src/city/bloemen.ts`. A shallow solid parapet and a pitched roof give the skyline depth from side streets.
+The fixed network contains loops. The generator uses separate seeded streams for architecture, route selection and businesses. The scene renders the same building records used for collision and the seven tasks.
 
-Photographed shops preserve their image proportions and align their storefront cornices at 4.85 m above the street. The surrounding row fits to their measured widths, and the photographed door determines the entrance position. To see the Koffiehuis next to the Boekhandel, open `/?seed=boekhandel-49#navigate-city`.
+Each house and shop image has a fixed frontage and scale wherever it appears. The brick and corner houses use a 4.9 m frontage, and the plaster house uses 6.73 m. Low masonry walls fill the space left between fixed-width buildings. Shopfront cornices align at 4.85 m above the street, and the pictured door determines the approach point. For a corner and its two photographed elevations, open `/?seed=314#navigate-city` and back up into the nearby intersection.
 
 ## Rendering and validation
 
-The renderer batches repeated geometry and shares eight procedural house elevations, four tenant overlays and two image-based shop façades throughout the neighborhood. The static shadow map renders once, and the scene rests when input settles. React loads the renderer on entry to Navigate City.
+The renderer batches repeated geometry and shares the same house, corner and shop textures throughout the neighborhood. The static shadow map renders once, and the scene rests when input settles. React loads the renderer on entry to Navigate City.
 
 Run `node --experimental-strip-types tests/layout.mjs` to validate 1,000 seeds without a browser. It checks connectivity, collision-free routes to doors, challenge targets, seed reproducibility, variety and the left turn relative to camera heading.
 

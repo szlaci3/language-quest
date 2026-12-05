@@ -1,6 +1,6 @@
 import { residences } from "../src/city/new-photographs.ts";
 import assert from "node:assert/strict";
-import { generateCity, canStand, contains } from "../src/city/layout.ts";
+import { generateCity, canStand, contains, residentialFrontages } from "../src/city/layout.ts";
 import { photographs, storefrontHeight } from "../src/city/photographs.ts";
 import { tasks } from "../src/city/tasks.ts";
 
@@ -65,19 +65,20 @@ function check(seed) {
       }
     }
   }
-  const corners = buildings.filter((b) => b.residence === "corner" && b.width > b.depth);
-  assert.equal(corners.length, 1);
-  const [corner] = corners;
-  assert.equal(corner.width, 8.37);
-  assert.equal(corner.depth, 4.9);
-  assert(Math.abs(corner.corner) === 1);
-  for (const b of buildings) {
-    if (b === corner) continue;
-    const overlapX = Math.min(b.bounds.maxX, corner.bounds.maxX) -
-      Math.max(b.bounds.minX, corner.bounds.minX);
-    const overlapZ = Math.min(b.bounds.maxZ, corner.bounds.maxZ) -
-      Math.max(b.bounds.minZ, corner.bounds.minZ);
-    assert(overlapX < 1e-10 || overlapZ < 1e-10, corner.id + " overlaps " + b.id);
+  const corners = buildings.filter((b) => b.residence === "corner");
+  assert(corners.length > 0);
+  for (const corner of corners) {
+    assert.equal(corner.width, 4.9);
+    assert.equal(corner.depth, 4.9);
+    assert(Math.abs(corner.corner) === 1);
+    for (const b of buildings) {
+      if (b === corner) continue;
+      const overlapX = Math.min(b.bounds.maxX, corner.bounds.maxX) -
+        Math.max(b.bounds.minX, corner.bounds.minX);
+      const overlapZ = Math.min(b.bounds.maxZ, corner.bounds.maxZ) -
+        Math.max(b.bounds.minZ, corner.bounds.minZ);
+      assert(overlapX < 1e-10 || overlapZ < 1e-10, corner.id + " overlaps " + b.id);
+    }
   }
   for (const b of buildings) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
@@ -87,18 +88,20 @@ function check(seed) {
     if (b.residence) {
       const house = residences[b.residence];
       const aspect = (house.height - house.eaveY) / house.width;
-      assert(Math.abs(b.height / b.width - aspect) < 1e-10);
+      assert.equal(b.facadeWidth, residentialFrontages[b.residence]);
+      assert(b.facadeWidth <= b.width + 1e-10);
+      assert(Math.abs(b.height / b.facadeWidth - aspect) < 1e-10);
     }
     if (photo) {
       const base = photo.baseY ?? 0;
       const facadeHeight = (b.height - base) * photo.height / (photo.height - photo.eaveY);
-      assert(Math.abs(b.width / facadeHeight - photo.width / photo.height) < 1e-10);
+      assert(Math.abs(b.facadeWidth / facadeHeight - photo.width / photo.height) < 1e-10);
       assert(Math.abs(facadeHeight * (photo.height - photo.storefrontTopY) / photo.height + base - storefrontHeight) < 1e-10);
       const doorFraction = photo.doorX / photo.width;
       for (const point of [b.entrance, b.streetPoint]) {
         const across =
           (point.x - b.x) * Math.cos(b.yaw) - (point.z - b.z) * Math.sin(b.yaw);
-        assert(Math.abs(across / b.width + 0.5 - doorFraction) < 0.01);
+        assert(Math.abs(across / b.facadeWidth + 0.5 - doorFraction) < 0.01);
       }
     }
     if (b.shop) {
