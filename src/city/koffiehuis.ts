@@ -1,6 +1,5 @@
 // Pixel anchors measured on the straightened photograph after fitting the shop floor.
 export const koffiehuis = {
-  frontage: 6.5,
   width: 573,
   height: 926,
   doorX: 487,

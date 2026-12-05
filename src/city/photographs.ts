@@ -70,7 +70,6 @@ export interface FacadePhoto {
   eaveY: number;
   profile: readonly (readonly [number, number])[];
   sideColor: string;
-  frontage?: number;
   pitchedRoof?: boolean;
 }
 

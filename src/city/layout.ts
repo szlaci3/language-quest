@@ -1,12 +1,11 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
-import { koffiehuis } from "./koffiehuis.ts";
 import { photographs, storefrontHeight } from "./photographs.ts";
 import type { Shop } from "./tasks";
 export type Point = { x: number; z: number };
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 export const halfStreet = 6;
 export const entranceSetback = 1.2;
-const depth = 5;
+const depth = 4.9;
 export interface Junction extends Point {
   id: string;
   kind: "crossroads" | "tee" | "bend" | "end";
@@ -140,11 +139,25 @@ function choose<T>(items: readonly T[], rng: () => number): T {
   if (!items.length) throw new Error("Empty city placement pool");
   return items[Math.floor(rng() * items.length)];
 }
+function photographedWidth(shop: Shop | null) {
+  const photo = shop && photographs[shop];
+  return photo
+    ? (storefrontHeight * photo.width) / (photo.height - photo.storefrontTopY)
+    : undefined;
+}
+
 export function generateCity(seed: string) {
   const art = random(seed + "/architecture"),
     tenants = random(seed + "/businesses"),
     route = random(seed + "/route");
   const buildings: Building[] = [];
+  const rows: {
+    street: Street;
+    start: number;
+    width: number;
+    buildings: Building[];
+  }[] = [];
+  const rowByBuilding = new Map<Building, (typeof rows)[number]>();
   function add(
     id: string,
     e: Street,
@@ -196,6 +209,7 @@ export function generateCity(seed: string) {
       available = e.length - 2 * inset;
     const count = Math.max(2, Math.round(available / 6.4));
     for (const side of [-1, 1]) {
+      const first = buildings.length;
       const weights = Array.from({ length: count }, () => 0.8 + 0.4 * art()),
         sum = weights.reduce((a, b) => a + b, 0);
       let along = inset;
@@ -214,6 +228,14 @@ export function generateCity(seed: string) {
         );
         along += w;
       }
+      const row = {
+        street: e,
+        start: inset,
+        width: available,
+        buildings: buildings.slice(first),
+      };
+      rows.push(row);
+      for (const building of row.buildings) rowByBuilding.set(building, row);
     }
   }
   for (const n of junctions) {
@@ -302,9 +324,32 @@ export function generateCity(seed: string) {
     ),
     tenants,
   );
+  // Keep the photographed façades at their native ratio within a continuous row.
+  const minimumFrontage = 3.5;
+  const maximumEndClearance = 0.1;
+  function fits(building: Building, shop: Shop) {
+    const width = photographedWidth(shop);
+    if (width === undefined) return true;
+    const row = rowByBuilding.get(building);
+    if (!row) return false;
+    const widths = row.buildings.map((lot) =>
+      lot === building ? width : photographedWidth(lot.shop),
+    );
+    const used = widths.reduce<number>(
+      (sum, lotWidth) => sum + (lotWidth ?? minimumFrontage),
+      0,
+    );
+    return (
+      used <= row.width &&
+      (widths.includes(undefined) || row.width - used <= 2 * maximumEndClearance)
+    );
+  }
   const bookshop = choose(
     available.filter(
-      (b) => b.street === left.id && distance(b, junction) < left.length * 0.62,
+      (b) =>
+        b.street === left.id &&
+        distance(b, junction) < left.length * 0.62 &&
+        fits(b, "bookshop"),
     ),
     tenants,
   );
@@ -313,7 +358,7 @@ export function generateCity(seed: string) {
   const nearbyStreets = new Set([...junction.streets, ...origin.streets]);
   for (const kind of ["florist", "bikes", "cafe", "studio"] as const) {
     const eligible = available.filter(
-      (b) => !b.shop && (kind !== "cafe" || b.width >= koffiehuis.frontage),
+      (b) => !b.shop && fits(b, kind),
     );
     const nearby = eligible.filter((b) => nearbyStreets.has(b.street));
     choose(nearby.length ? nearby : eligible, tenants).shop = kind;
@@ -321,26 +366,46 @@ export function generateCity(seed: string) {
   for (const b of available) {
     if (!b.shop && tenants() < 0.22)
       b.shop = choose(
-        b.width >= koffiehuis.frontage
-          ? (["florist", "bikes", "cafe", "studio"] as const)
-          : (["florist", "bikes", "studio"] as const),
+        (["florist", "bikes", "cafe", "studio"] as const).filter((kind) =>
+          fits(b, kind),
+        ),
         tenants,
       );
+  }
+  for (const row of rows) {
+    const fixed = row.buildings.map((b) => photographedWidth(b.shop));
+    if (fixed.every((width) => width === undefined)) continue;
+    const { dx, dz, from } = row.street;
+    const origin = node(from);
+    const flexible = row.buildings.filter((_, i) => fixed[i] === undefined);
+    const availableWidth =
+      row.width - fixed.reduce<number>((sum, width) => sum + (width ?? 0), 0);
+    const extraWidth = availableWidth - flexible.length * minimumFrontage;
+    const flexibleWeight = flexible.reduce((sum, b) => sum + b.width, 0);
+    // All-photo rows may leave a narrow joint at each end.
+    let along = row.start + (flexible.length ? 0 : availableWidth / 2);
+    for (const [i, b] of row.buildings.entries()) {
+      b.width = fixed[i] ?? minimumFrontage + (extraWidth * b.width) / flexibleWeight;
+      const center = along + b.width / 2;
+      along += b.width;
+      const shift = center - ((b.x - origin.x) * dx + (b.z - origin.z) * dz);
+      b.x += shift * dx;
+      b.z += shift * dz;
+      b.bounds = bounds(
+        b,
+        b,
+        (dx ? b.width : b.depth) / 2,
+        (dz ? b.width : b.depth) / 2,
+      );
+      for (const point of [b.entrance, b.streetPoint]) {
+        point.x += shift * dx;
+        point.z += shift * dz;
+      }
+    }
   }
   for (const shop of buildings) {
     const asset = shop.shop && photographs[shop.shop];
     if (!asset) continue;
-    if (asset.frontage !== undefined) {
-      // Keep the photographed frontage at its authored width on larger lots.
-      shop.width = asset.frontage;
-      const alongX = Math.abs(Math.cos(shop.yaw)) > 0.5;
-      shop.bounds = bounds(
-        shop,
-        shop,
-        (alongX ? shop.width : shop.depth) / 2,
-        (alongX ? shop.depth : shop.width) / 2,
-      );
-    }
     const offset = shop.width * (asset.doorX / asset.width - 0.5);
     const dx = Math.cos(shop.yaw) * offset,
       dz = -Math.sin(shop.yaw) * offset;

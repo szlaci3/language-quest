@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { generateCity, canStand, contains } from "../src/city/layout.ts";
+import { photographs, storefrontHeight } from "../src/city/photographs.ts";
 import { tasks } from "../src/city/tasks.ts";
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -50,12 +51,27 @@ function check(seed) {
         ),
       );
   }
-  for (const e of streets) clearSegment(node(e.from), node(e.to));
+  for (const e of streets) {
+    clearSegment(node(e.from), node(e.to));
+    for (const side of [-1, 1]) {
+      const row = buildings
+        .filter((b) => b.kind === "row" && b.id.startsWith(e.id + "/" + side + "/"))
+        .sort((a, b) => (a.x - b.x) * e.dx + (a.z - b.z) * e.dz);
+      for (let i = 1; i < row.length; i++) {
+        const a = row[i - 1], b = row[i];
+        const distance = (b.x - a.x) * e.dx + (b.z - a.z) * e.dz;
+        assert(Math.abs(distance - (a.width + b.width) / 2) < 1e-10);
+      }
+    }
+  }
   for (const b of buildings) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
-    if (b.shop === "cafe") assert.equal(b.width, 6.5);
-    if (b.shop === "florist" || b.shop === "cafe") {
-      const doorFraction = b.shop === "cafe" ? 0.85 : 0.82;
+    const photo = photographs[b.shop];
+    if (photo) {
+      const facadeHeight = b.height * photo.height / (photo.height - photo.eaveY);
+      assert(Math.abs(b.width / facadeHeight - photo.width / photo.height) < 1e-10);
+      assert(Math.abs(facadeHeight * (photo.height - photo.storefrontTopY) / photo.height - storefrontHeight) < 1e-10);
+      const doorFraction = photo.doorX / photo.width;
       for (const point of [b.entrance, b.streetPoint]) {
         const across =
           (point.x - b.x) * Math.cos(b.yaw) - (point.z - b.z) * Math.sin(b.yaw);
