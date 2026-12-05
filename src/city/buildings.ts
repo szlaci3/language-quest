@@ -1,4 +1,5 @@
-import { photographs, type FacadePhoto } from "./photographs";
+import { photographs, type PhotoElevation } from "./photographs";
+import { residences } from "./new-photographs";
 import * as T from "three";
 import { createFacade, bricks, tenants } from "./facades";
 import type { Building } from "./layout";
@@ -15,15 +16,20 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         material("white", createFacade(0, key as Shop)),
       ]),
   );
-  function photograph(asset: FacadePhoto) {
+  function photoMaterial(filename: string) {
     const texture = new T.TextureLoader().load(
-      "/facades/" + asset.filename,
+      "/facades/" + filename,
       invalidate,
     );
     texture.colorSpace = T.SRGBColorSpace;
     texture.anisotropy = 4;
     const front = material("white", texture);
     front.alphaTest = 0.5;
+    return front;
+  }
+  function photograph(asset: PhotoElevation) {
+    const front = photoMaterial(asset.filename);
+    if (!asset.profile.length) return { asset, front, parapet: null };
     const profile = new T.Shape();
     profile.moveTo(-0.5, 0);
     for (const [px, py] of asset.profile)
@@ -39,8 +45,19 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     };
   }
   const photos = new Map(
-    Object.entries(photographs).map(([shop, asset]) => [shop, photograph(asset)]),
+    Object.entries({ ...photographs, ...residences }).map(([id, asset]) => [id, photograph(asset)]),
   );
+  const cornerSide = photoMaterial(residences.corner.sideFilename);
+  const mirroredSide = geo(pane.clone());
+  const uv = mirroredSide.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const hip = geo(new T.BufferGeometry());
+  hip.setAttribute("position", new T.Float32BufferAttribute([
+    -0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, -0.5,
+    -0.22, 1, 0, 0.22, 1, 0,
+  ], 3));
+  hip.setIndex([0, 1, 5, 0, 5, 4, 1, 2, 5, 2, 3, 4, 2, 4, 5, 3, 0, 4]);
+  hip.computeVertexNormals();
   const roofShape = new T.Shape();
   roofShape.moveTo(-0.5, 0);
   roofShape.lineTo(0.5, 0);
@@ -74,11 +91,13 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     roof,
     corner,
     shop,
+    residence,
   }: Building) {
     const s = Math.sin(yaw),
       c = Math.cos(yaw),
       brick = bricks[style];
-    const photo = shop && photos.get(shop);
+    const photoKey = shop ?? residence;
+    const photo = photoKey && photos.get(photoKey);
     function part(
       g: T.BufferGeometry,
       lx: number,
@@ -115,7 +134,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     );
     if (corner) {
       add(
-        pane,
+        residence === "corner" && corner < 0 ? mirroredSide : pane,
         x + corner * c * (width / 2 + 0.012),
         height / 2,
         z - corner * s * (width / 2 + 0.012),
@@ -124,7 +143,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         1,
         "white",
         yaw + (corner * Math.PI) / 2,
-        front[style],
+        residence === "corner" ? cornerSide : front[style],
       );
     }
     if (photo) {
@@ -143,7 +162,10 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
           "#604a41",
         );
       }
-      part(parapet, 0, height, depth / 2 - 0.18, width, crest, 0.18, "#c8b296");
+      if (parapet)
+        part(parapet, 0, height, depth / 2 - 0.18, width, crest, 0.18, "#c8b296");
+      if (residence === "corner")
+        part(hip, 0, height, 0, width, 2.45, depth, "#515861");
       part(
         pane,
         0,

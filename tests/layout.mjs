@@ -64,6 +64,20 @@ function check(seed) {
       }
     }
   }
+  const corners = buildings.filter((b) => b.residence === "corner");
+  assert.equal(corners.length, 1);
+  const [corner] = corners;
+  assert.equal(corner.width, 8.37);
+  assert.equal(corner.depth, 4.9);
+  assert(Math.abs(corner.corner) === 1);
+  for (const b of buildings) {
+    if (b === corner) continue;
+    const overlapX = Math.min(b.bounds.maxX, corner.bounds.maxX) -
+      Math.max(b.bounds.minX, corner.bounds.minX);
+    const overlapZ = Math.min(b.bounds.maxZ, corner.bounds.maxZ) -
+      Math.max(b.bounds.minZ, corner.bounds.minZ);
+    assert(overlapX < 1e-10 || overlapZ < 1e-10, corner.id + " overlaps " + b.id);
+  }
   for (const b of buildings) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
     const photo = photographs[b.shop];
