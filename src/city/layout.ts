@@ -7,11 +7,8 @@ export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 export const halfStreet = 6;
 export const entranceSetback = 1.2;
 const depth = 4.9;
-export const residentialFrontages = {
-  brick: 4.9,
-  plaster: 6.73,
-  corner: depth,
-} as const;
+export const residentialFrontage = depth;
+const houseStyles = Object.keys(residences) as (keyof typeof residences)[];
 export interface Junction extends Point {
   id: string;
   kind: "crossroads" | "tee" | "bend" | "end";
@@ -214,11 +211,11 @@ export function generateCity(seed: string) {
     const a = node(e.from),
       inset = halfStreet + depth,
       available = e.length - 2 * inset;
-    const homeWidth = residentialFrontages.brick;
+    const homeWidth = residentialFrontage;
     // Leave room for a narrow shop even on the shortest block.
     const count = Math.min(
       Math.round(available / 6.4),
-      1 + Math.floor((available - residentialFrontages.plaster) / homeWidth),
+      1 + Math.floor((available - photographedWidth("bakery")!) / homeWidth),
     );
     for (const side of [-1, 1]) {
       const first = buildings.length;
@@ -331,7 +328,7 @@ export function generateCity(seed: string) {
   const distance = (b: Building, p: Point) =>
     Math.hypot(b.streetPoint.x - p.x, b.streetPoint.z - p.z);
   // Photo fronts reserve their measured width before the rest of the row is fitted.
-  const minimumFrontage = residentialFrontages.brick;
+  const minimumFrontage = residentialFrontage;
   const maximumEndClearance = 0.1;
   function fits(building: Building, width: number | undefined) {
     if (width === undefined) return true;
@@ -412,24 +409,13 @@ export function generateCity(seed: string) {
     const homes = row.buildings.filter((b) => !b.shop);
     const homeWidth = row.width -
       shopWidths.reduce<number>((sum, width) => sum + (width ?? 0), 0);
-    const extra = homeWidth - homes.length * minimumFrontage;
-    const wideCount = Math.min(
-      homes.length,
-      Math.floor(extra / (residentialFrontages.plaster - minimumFrontage)),
-    );
-    // Spread the wider houses through the row, using the seed to vary their position.
-    const start = homes.length ? homes[0].style % homes.length : 0;
-    for (const [i, b] of homes.entries()) {
-      const current = (i + start) % homes.length;
-      b.residence = Math.floor((current + 1) * wideCount / homes.length) >
-        Math.floor(current * wideCount / homes.length) ? "plaster" : "brick";
-    }
-    const masonry = homeWidth -
-      homes.reduce((sum, b) => sum + (b.residence ? residentialFrontages[b.residence] : 0), 0);
+    for (const [i, b] of homes.entries())
+      b.residence = houseStyles[(homes[0].style + i) % houseStyles.length];
+    const masonry = homeWidth - homes.length * residentialFrontage;
     const singleLot = row.buildings.length === 1;
     let along = row.start + (homes.length || singleLot ? 0 : masonry / 2);
     for (const [i, b] of row.buildings.entries()) {
-      const frontage = b.residence ? residentialFrontages[b.residence] : shopWidths[i]!;
+      const frontage = b.residence ? residentialFrontage : shopWidths[i]!;
       // Masonry walls fill leftover frontage beside the fixed-width homes.
       const width = singleLot ? row.width : frontage + (b.residence ? masonry / homes.length : 0);
       fitPosition(b, width, along + width / 2, row.street);
@@ -439,12 +425,12 @@ export function generateCity(seed: string) {
   for (const b of buildings) {
     const business = b.shop ? photographs[b.shop] : undefined;
     if (!b.shop && !b.residence)
-      b.residence = b.corner ? "corner" : "brick";
+      b.residence = houseStyles[b.style % houseStyles.length];
     const asset = b.residence ? residences[b.residence] : business;
     if (!asset) throw new Error("Missing image façade for " + b.id);
     b.facadeWidth = business
       ? business.width * storefrontScale(business)
-      : residentialFrontages[b.residence!];
+      : residentialFrontage;
     const offset = b.facadeWidth * (asset.doorX / asset.width - 0.5);
     const dx = Math.cos(b.yaw) * offset;
     const dz = -Math.sin(b.yaw) * offset;

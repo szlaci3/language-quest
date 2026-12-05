@@ -1,7 +1,7 @@
 import { residences } from "../src/city/new-photographs.ts";
 import assert from "node:assert/strict";
-import { generateCity, canStand, contains, residentialFrontages } from "../src/city/layout.ts";
-import { photographs, storefrontHeight } from "../src/city/photographs.ts";
+import { generateCity, canStand, contains, residentialFrontage } from "../src/city/layout.ts";
+import { photographs, storefrontHeight, storefrontScale } from "../src/city/photographs.ts";
 import { tasks } from "../src/city/tasks.ts";
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -11,6 +11,9 @@ const starts = new Set(),
   skins = new Map(),
   tenants = new Map();
 const network = generateCity("reference");
+const cornerStyles = new Set();
+const cafe = photographs.cafe;
+const cafeScale = storefrontScale(cafe);
 let longestFirstTask = 0;
 function check(seed) {
   const city = generateCity(seed);
@@ -65,12 +68,13 @@ function check(seed) {
       }
     }
   }
-  const corners = buildings.filter((b) => b.residence === "corner");
+  const corners = buildings.filter((b) => b.corner);
   assert(corners.length > 0);
   for (const corner of corners) {
     assert.equal(corner.width, 4.9);
     assert.equal(corner.depth, 4.9);
     assert(Math.abs(corner.corner) === 1);
+    cornerStyles.add(corner.residence);
     for (const b of buildings) {
       if (b === corner) continue;
       const overlapX = Math.min(b.bounds.maxX, corner.bounds.maxX) -
@@ -84,11 +88,15 @@ function check(seed) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
     const photo = photographs[b.shop];
     assert(photo || b.residence, "Missing image façade for " + b.id);
-    if (b.corner) assert.equal(b.residence, "corner");
+    if (b.corner) assert(b.residence && !b.shop);
     if (b.residence) {
       const house = residences[b.residence];
       const aspect = (house.height - house.eaveY) / house.width;
-      assert.equal(b.facadeWidth, residentialFrontages[b.residence]);
+      assert.equal(b.facadeWidth, residentialFrontage);
+      const metersPerPixel = b.facadeWidth / house.width;
+      for (const axis of ["width", "height"])
+        assert(Math.abs(house.doorOpening[axis] * metersPerPixel -
+          cafe.doorOpening[axis] * cafeScale) <= metersPerPixel / 2 + 1e-10);
       assert(b.facadeWidth <= b.width + 1e-10);
       assert(Math.abs(b.height / b.facadeWidth - aspect) < 1e-10);
     }
@@ -161,6 +169,7 @@ function check(seed) {
 }
 for (let i = 0; i < 1000; i++) check(String(i));
 assert.equal(starts.size, 3);
+assert.deepEqual(cornerStyles, new Set(Object.keys(residences)));
 assert(bakeryLots.size >= 8 && bookLots.size >= 8);
 assert([...skins.values()].every((v) => v.size === 8));
 assert([...tenants.values()].filter((v) => v.size >= 4).length > 50);

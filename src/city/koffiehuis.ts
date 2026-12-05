@@ -2,7 +2,9 @@
 export const koffiehuis = {
   width: 573,
   height: 1072,
-  doorX: 487,
+  doorX: 486,
+  // Inside the jambs, from the sill to the top of the door leaf.
+  doorOpening: { width: 116, height: 235 },
   storefrontTopY: 740,
   eaveY: 311,
   profile: [

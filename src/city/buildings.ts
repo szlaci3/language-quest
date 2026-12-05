@@ -36,7 +36,6 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
   const photos = new Map(
     Object.entries({ ...photographs, ...residences }).map(([id, asset]) => [id, photograph(asset)]),
   );
-  const cornerSide = photoMaterial(residences.corner.sideFilename);
   const mirroredSide = geo(pane.clone());
   const uv = mirroredSide.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
@@ -107,23 +106,30 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         part(cube, x, 2.32, depth / 2 - 0.17, infill, 0.12, 0.42, "#ab9781");
       }
     }
-    if (corner) {
-      add(
-        corner < 0 ? mirroredSide : pane,
-        x + corner * c * (width / 2 + 0.012),
-        height / 2,
-        z - corner * s * (width / 2 + 0.012),
-        depth,
-        height,
-        1,
-        "white",
-        yaw + (corner * Math.PI) / 2,
-        cornerSide,
-      );
-    }
     const base = asset.baseY ?? 0;
     const facadeHeight = (height - base) / (1 - asset.eaveY / asset.height);
     const crest = facadeHeight + base - height;
+    if (corner) {
+      const wall = corner * (facadeWidth / 2 + 0.012);
+      const sideYaw = yaw + (corner * Math.PI) / 2;
+      add(
+        corner < 0 ? mirroredSide : pane,
+        x + wall * c,
+        base + facadeHeight / 2,
+        z - wall * s,
+        facadeWidth,
+        facadeHeight,
+        1,
+        "white",
+        sideYaw,
+        front,
+      );
+      if (parapet) {
+        const backing = corner * (facadeWidth / 2 - 0.18);
+        add(parapet, x + backing * c, height, z - backing * s,
+          facadeWidth, crest, 0.18, "#c8b296", sideYaw);
+      }
+    }
     if (asset.pitchedRoof) {
       part(
         pitched,
