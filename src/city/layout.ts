@@ -1,6 +1,6 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
 import { koffiehuis } from "./koffiehuis.ts";
-import { photographs } from "./photographs.ts";
+import { photographs, storefrontHeight } from "./photographs.ts";
 import type { Shop } from "./tasks";
 export type Point = { x: number; z: number };
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -348,11 +348,8 @@ export function generateCity(seed: string) {
     shop.entrance.z += dz;
     shop.streetPoint.x += dx;
     shop.streetPoint.z += dz;
-    const facadeHeight = Math.max(
-      9.5,
-      Math.min(13.4, (shop.width * asset.height) / asset.width),
-    );
-    shop.height = facadeHeight * (1 - asset.eaveY / asset.height);
+    const metersPerPixel = storefrontHeight / (asset.height - asset.storefrontTopY);
+    shop.height = (asset.height - asset.eaveY) * metersPerPixel;
   }
   return {
     seed,

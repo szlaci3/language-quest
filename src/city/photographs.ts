@@ -8,6 +8,7 @@ const boekhandel = {
   width: 963,
   height: 1908,
   doorX: 800,
+  storefrontTopY: 1214,
   eaveY: 331,
   sideColor: "#ad8757",
   profile: [
@@ -57,11 +58,15 @@ const boekhandel = {
   ],
 } as const;
 
+// Match the top of each photographed storefront cornice above street level.
+export const storefrontHeight = 4.85;
+
 export interface FacadePhoto {
   filename: string;
   width: number;
   height: number;
   doorX: number;
+  storefrontTopY: number;
   eaveY: number;
   profile: readonly (readonly [number, number])[];
   sideColor: string;

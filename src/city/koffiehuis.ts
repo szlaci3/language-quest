@@ -4,6 +4,7 @@ export const koffiehuis = {
   width: 573,
   height: 926,
   doorX: 487,
+  storefrontTopY: 594,
   eaveY: 165,
   profile: [
     [0, 163],

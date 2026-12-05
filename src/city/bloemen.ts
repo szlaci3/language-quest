@@ -3,6 +3,7 @@ export const bloemen = {
   width: 717,
   height: 1524,
   doorX: 586,
+  storefrontTopY: 978,
   eaveY: 266,
   // Upper silhouette traced from the texture alpha, for the edge of the parapet.
   profile: [
