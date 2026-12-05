@@ -18,26 +18,24 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
   }
   function photograph(asset: PhotoElevation) {
     const front = photoMaterial(asset.filename);
-    if (!asset.profile.length) return { asset, front, parapet: null };
-    const profile = new T.Shape();
-    profile.moveTo(-0.5, 0);
-    for (const [px, py] of asset.profile)
-      profile.lineTo(px / asset.width - 0.5, (asset.eaveY - py) / asset.eaveY);
-    profile.lineTo(0.5, 0);
-    profile.closePath();
-    return {
-      asset,
-      front,
-      parapet: geo(
-        new T.ExtrudeGeometry(profile, { depth: 1, bevelEnabled: false }),
-      ),
-    };
+    function backing(mirrored: boolean) {
+      if (!asset.profile.length) return null;
+      const direction = mirrored ? -1 : 1;
+      const profile = new T.Shape();
+      profile.moveTo(-0.5 * direction, 0);
+      for (const [px, py] of asset.profile)
+        profile.lineTo(direction * (px / asset.width - 0.5), (asset.eaveY - py) / asset.eaveY);
+      profile.lineTo(0.5 * direction, 0);
+      profile.closePath();
+      return geo(new T.ExtrudeGeometry(profile, { depth: 1, bevelEnabled: false }));
+    }
+    return { asset, front, parapet: backing(false), mirroredParapet: backing(true) };
   }
   const photos = new Map(
     Object.entries({ ...photographs, ...residences }).map(([id, asset]) => [id, photograph(asset)]),
   );
-  const mirroredSide = geo(pane.clone());
-  const uv = mirroredSide.getAttribute("uv");
+  const mirroredPane = geo(pane.clone());
+  const uv = mirroredPane.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
   const hip = geo(new T.BufferGeometry());
   hip.setAttribute("position", new T.Float32BufferAttribute([
@@ -63,6 +61,8 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     height,
     depth,
     corner,
+    frontMirrored,
+    sideMirrored,
     shop,
     residence,
     id,
@@ -72,7 +72,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
     const photoKey = shop ?? residence;
     const photo = photoKey && photos.get(photoKey);
     if (!photo) throw new Error("Missing image façade for " + id);
-    const { asset, front, parapet } = photo;
+    const { asset, front, parapet, mirroredParapet } = photo;
     function part(
       g: T.BufferGeometry,
       lx: number,
@@ -113,7 +113,7 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
       const wall = corner * (facadeWidth / 2 + 0.012);
       const sideYaw = yaw + (corner * Math.PI) / 2;
       add(
-        corner < 0 ? mirroredSide : pane,
+        sideMirrored ? mirroredPane : pane,
         x + wall * c,
         base + facadeHeight / 2,
         z - wall * s,
@@ -124,9 +124,10 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         sideYaw,
         front,
       );
-      if (parapet) {
+      const sideBacking = sideMirrored ? mirroredParapet : parapet;
+      if (sideBacking) {
         const backing = corner * (facadeWidth / 2 - 0.18);
-        add(parapet, x + backing * c, height, z - backing * s,
+        add(sideBacking, x + backing * c, height, z - backing * s,
           facadeWidth, crest, 0.18, "#c8b296", sideYaw);
       }
     }
@@ -142,12 +143,13 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
         "#604a41",
       );
     }
-    if (parapet)
-      part(parapet, 0, height, depth / 2 - 0.18, facadeWidth, crest, 0.18, "#c8b296");
+    const frontBacking = frontMirrored ? mirroredParapet : parapet;
+    if (frontBacking)
+      part(frontBacking, 0, height, depth / 2 - 0.18, facadeWidth, crest, 0.18, "#c8b296");
     if (residence === "corner")
       part(hip, 0, height, 0, facadeWidth, 2.45 * facadeWidth / 8.37, depth, "#515861");
     part(
-      pane,
+      frontMirrored ? mirroredPane : pane,
       0,
       base + facadeHeight / 2,
       depth / 2 + 0.014,

@@ -1,13 +1,24 @@
 // Pure spatial model. Coordinates are in world units; north is decreasing z.
 import { residences } from "./new-photographs.ts";
 import { photographs, storefrontScale } from "./photographs.ts";
+import {
+  frontage,
+  residentialFrontage,
+  standardBlockFrontage,
+  longBlockFrontage,
+  marketBlockFrontage,
+  packBlock,
+  type BlockRows,
+} from "./street-packing.ts";
 import type { Shop } from "./tasks";
+
+export { residentialFrontage } from "./street-packing.ts";
 export type Point = { x: number; z: number };
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 export const halfStreet = 6;
 export const entranceSetback = 1.2;
-const depth = 4.9;
-export const residentialFrontage = depth;
+const depth = residentialFrontage;
+const blockInset = halfStreet + depth;
 const houseStyles = Object.keys(residences) as (keyof typeof residences)[];
 export interface Junction extends Point {
   id: string;
@@ -37,25 +48,38 @@ export interface Building extends Point {
   style: number;
   roof: number;
   corner: number;
+  frontMirrored: boolean;
+  sideMirrored: boolean;
   shop: Shop | null;
   residence?: keyof typeof residences;
   bounds: Bounds;
   entrance: Point;
   streetPoint: Point;
 }
+// Each axis interval is shared by the parallel blocks of the existing street grid.
+const standardLength = 2 * blockInset + standardBlockFrontage;
+const longLength = 2 * blockInset + longBlockFrontage;
+const marketLength = 2 * blockInset + marketBlockFrontage;
+const columnC = 8;
+const columnB = columnC - standardLength;
+const columnA = columnB - standardLength;
+const columnD = columnC + marketLength;
+const rowNorth = -40;
+const rowMiddle = rowNorth + standardLength;
+const rowSouth = rowMiddle + longLength;
 const coordinates: Record<string, [number, number]> = {
-  a0: [-65, -40],
-  b0: [-29, -40],
-  c0: [8, -40],
-  d0: [49, -40],
-  a1: [-65, -5],
-  b1: [-29, -5],
-  c1: [8, -5],
-  d1: [49, -5],
-  b2: [-29, 33],
-  c2: [8, 33],
-  d2: [49, 33],
-  tower: [8, -72],
+  a0: [columnA, rowNorth],
+  b0: [columnB, rowNorth],
+  c0: [columnC, rowNorth],
+  d0: [columnD, rowNorth],
+  a1: [columnA, rowMiddle],
+  b1: [columnB, rowMiddle],
+  c1: [columnC, rowMiddle],
+  d1: [columnD, rowMiddle],
+  b2: [columnB, rowSouth],
+  c2: [columnC, rowSouth],
+  d2: [columnD, rowSouth],
+  tower: [columnC, rowNorth - standardLength],
 };
 const streetRows = [
   ["Lindestraat", "a0", "b0", "c0", "d0"],
@@ -144,9 +168,17 @@ function choose<T>(items: readonly T[], rng: () => number): T {
   if (!items.length) throw new Error("Empty city placement pool");
   return items[Math.floor(rng() * items.length)];
 }
-function photographedWidth(shop: Shop | null) {
-  const photo = shop && photographs[shop];
-  return photo ? photo.width * storefrontScale(photo) : undefined;
+const blockCatalog = new Map(
+  streets.map((e) => [e.id, packBlock(e.length - 2 * blockInset)]),
+);
+
+function shuffle<T>(items: readonly T[], rng: () => number) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }
 
 export function generateCity(seed: string) {
@@ -154,13 +186,6 @@ export function generateCity(seed: string) {
     tenants = random(seed + "/businesses"),
     route = random(seed + "/route");
   const buildings: Building[] = [];
-  const rows: {
-    street: Street;
-    start: number;
-    width: number;
-    buildings: Building[];
-  }[] = [];
-  const rowByBuilding = new Map<Building, (typeof rows)[number]>();
   function add(
     id: string,
     e: Street,
@@ -196,6 +221,8 @@ export function generateCity(seed: string) {
       style: Math.floor(art() * 8),
       roof: Math.floor(art() * 4),
       corner,
+      frontMirrored: false,
+      sideMirrored: false,
       shop: null,
       entrance,
       streetPoint,
@@ -206,46 +233,6 @@ export function generateCity(seed: string) {
         nx ? width / 2 : depth / 2,
       ),
     });
-  }
-  for (const e of streets) {
-    const a = node(e.from),
-      inset = halfStreet + depth,
-      available = e.length - 2 * inset;
-    const homeWidth = residentialFrontage;
-    // Leave room for a narrow shop even on the shortest block.
-    const count = Math.min(
-      Math.round(available / 6.4),
-      1 + Math.floor((available - photographedWidth("bakery")!) / homeWidth),
-    );
-    for (const side of [-1, 1]) {
-      const first = buildings.length;
-      const weights = Array.from({ length: count }, () => 0.8 + 0.4 * art()),
-        sum = weights.reduce((a, b) => a + b, 0);
-      let along = inset;
-      for (const [i, weight] of weights.entries()) {
-        const w = (available * weight) / sum,
-          t = along + w / 2,
-          s = side * (halfStreet + depth / 2);
-        add(
-          e.id + "/" + side + "/" + i,
-          e,
-          a.x + t * e.dx + s * e.dz,
-          a.z + t * e.dz - s * e.dx,
-          -side * e.dz,
-          side * e.dx,
-          w,
-        );
-        along += w;
-      }
-      const row = {
-        street: e,
-        start: inset,
-        width: available,
-        buildings: buildings.slice(first),
-      };
-      rows.push(row);
-      for (const building of row.buildings) rowByBuilding.set(building, row);
-    }
   }
   for (const n of junctions) {
     const arms = n.streets.map((id) => {
@@ -301,9 +288,6 @@ export function generateCity(seed: string) {
     const b = buildings.find((b) => b.id.startsWith(origin + "/corner/"))!;
     return { id: landmark, building: b.id, junction: origin, x: b.x, z: b.z };
   });
-  const available = buildings.filter(
-    (b) => b.kind !== "end" && !landmarks.some((l) => l.building === b.id),
-  );
   const start = choose(starts, route),
     origin = node(start.origin),
     junction = node(start.junction);
@@ -325,101 +309,80 @@ export function generateCity(seed: string) {
     const sign = e.from === junction.id ? 1 : e.to === junction.id ? -1 : 0;
     return sign !== 0 && e.dx * sign === dz && e.dz * sign === -dx;
   })!;
-  const distance = (b: Building, p: Point) =>
-    Math.hypot(b.streetPoint.x - p.x, b.streetPoint.z - p.z);
-  // Photo fronts reserve their measured width before the rest of the row is fitted.
-  const minimumFrontage = residentialFrontage;
-  const maximumEndClearance = 0.1;
-  function fits(building: Building, width: number | undefined) {
-    if (width === undefined) return true;
-    const row = rowByBuilding.get(building);
-    if (!row) return false;
-    const widths = row.buildings.map((lot) =>
-      lot === building ? width : photographedWidth(lot.shop),
-    );
-    return fitsWidths(row.width, widths);
-  }
-  function fitsWidths(availableWidth: number, widths: (number | undefined)[]) {
-    const used = widths.reduce<number>(
-      (sum, lotWidth) => sum + (lotWidth ?? minimumFrontage),
-      0,
-    );
-    return (
-      used <= availableWidth &&
-      (widths.length === 1 || widths.includes(undefined) ||
-        availableWidth - used <= 2 * maximumEndClearance)
-    );
-  }
-  const bakery = choose(
-    available.filter(
-      (b) =>
-        b.street === approach.id &&
-        distance(b, junction) < approach.length * 0.58 &&
-        fits(b, photographedWidth("bakery")),
-    ),
-    tenants,
-  );
-  const bookshop = choose(
-    available.filter(
-      (b) =>
-        b.street === left.id &&
-        distance(b, junction) < left.length * 0.62 &&
-        fits(b, photographedWidth("bookshop")),
-    ),
-    tenants,
-  );
-  bakery.shop = "bakery";
-  bookshop.shop = "bookshop";
+  const reserved = new Map<string, Shop>([
+    [approach.id, "bakery"],
+    [left.id, "bookshop"],
+  ]);
   const nearbyStreets = new Set([...junction.streets, ...origin.streets]);
-  for (const kind of ["florist", "bikes", "cafe", "studio"] as const) {
-    const eligible = available.filter(
-      (b) => !b.shop && fits(b, photographedWidth(kind)),
-    );
-    const nearby = eligible.filter((b) => nearbyStreets.has(b.street));
-    choose(nearby.length ? nearby : eligible, tenants).shop = kind;
+  function options(e: Street, required?: Shop) {
+    return blockCatalog.get(e.id)!.filter((rows) => {
+      const fronts = rows.flatMap((row) => row.fronts);
+      return (
+        (!required || fronts.includes(required)) &&
+        fronts.filter((shop) => shop === "bakery").length === Number(required === "bakery") &&
+        fronts.filter((shop) => shop === "bookshop").length === Number(required === "bookshop")
+      );
+    });
   }
-  for (const b of available) {
-    if (b.shop || tenants() >= 0.22) continue;
-    const kinds = (["florist", "bikes", "cafe", "studio"] as const).filter((kind) =>
-      fits(b, photographedWidth(kind)),
-    );
-    if (kinds.length) b.shop = choose(kinds, tenants);
+  const blocks = new Map<string, BlockRows>();
+  const supplied = new Set<Shop | null>();
+  function assign(e: Street, rows: BlockRows) {
+    blocks.set(e.id, rows);
+    for (const row of rows)
+      for (const shop of row.fronts) supplied.add(shop);
   }
-  function fitPosition(b: Building, width: number, along: number, e: Street) {
-    const { dx, dz } = e;
-    const origin = node(e.from);
-    const shift = along - ((b.x - origin.x) * dx + (b.z - origin.z) * dz);
-    b.width = width;
-    b.x += shift * dx;
-    b.z += shift * dz;
-    b.bounds = bounds(
-      b,
-      b,
-      (dx ? width : b.depth) / 2,
-      (dz ? width : b.depth) / 2,
-    );
-    for (const point of [b.entrance, b.streetPoint]) {
-      point.x += shift * dx;
-      point.z += shift * dz;
-    }
+  for (const [id, required] of reserved) {
+    const e = street(id);
+    assign(e, choose(options(e, required), tenants));
+  }
+  for (const kind of ["cafe", "florist", "bikes", "studio"] as const) {
+    if (supplied.has(kind)) continue;
+    const available = streets.filter((e) => !blocks.has(e.id) && options(e, kind).length);
+    const nearby = available.filter((e) => nearbyStreets.has(e.id));
+    const e = choose(nearby.length ? nearby : available, tenants);
+    assign(e, choose(options(e, kind), tenants));
+  }
+  for (const e of streets) {
+    if (blocks.has(e.id)) continue;
+    const possible = options(e);
+    const homes = possible.filter((rows) => rows.every((row) => row.fronts.every((shop) => !shop)));
+    assign(e, choose(homes.length && tenants() < 0.82 ? homes : possible, tenants));
   }
 
-  for (const row of rows) {
-    const shopWidths = row.buildings.map((b) => photographedWidth(b.shop));
-    const homes = row.buildings.filter((b) => !b.shop);
-    const homeWidth = row.width -
-      shopWidths.reduce<number>((sum, width) => sum + (width ?? 0), 0);
-    for (const [i, b] of homes.entries())
-      b.residence = houseStyles[(homes[0].style + i) % houseStyles.length];
-    const masonry = homeWidth - homes.length * residentialFrontage;
-    const singleLot = row.buildings.length === 1;
-    let along = row.start + (homes.length || singleLot ? 0 : masonry / 2);
-    for (const [i, b] of row.buildings.entries()) {
-      const frontage = b.residence ? residentialFrontage : shopWidths[i]!;
-      // Masonry walls fill leftover frontage beside the fixed-width homes.
-      const width = singleLot ? row.width : frontage + (b.residence ? masonry / homes.length : 0);
-      fitPosition(b, width, along + width / 2, row.street);
-      along += width;
+  let bakery: Building | undefined;
+  let bookshop: Building | undefined;
+  for (const e of streets) {
+    const a = node(e.from);
+    const nearStart = e.from === junction.id;
+    for (const [index, row] of blocks.get(e.id)!.entries()) {
+      const side = index ? 1 : -1;
+      const fronts = shuffle(row.fronts, tenants);
+      const bookIndex = fronts.indexOf("bookshop");
+      if (fronts.length > 2 && bookIndex === (nearStart ? fronts.length - 1 : 0)) {
+        const neighbor = nearStart ? bookIndex - 1 : bookIndex + 1;
+        [fronts[bookIndex], fronts[neighbor]] = [fronts[neighbor], fronts[bookIndex]];
+      }
+      // Keep the sole end gap away from the challenge junction.
+      let along = blockInset + (nearStart ? 0 : row.gap);
+      const offset = side * (halfStreet + depth / 2);
+      for (const [i, shop] of fronts.entries()) {
+        const width = frontage(shop);
+        const t = along + width / 2;
+        add(
+          e.id + "/" + side + "/" + i,
+          e,
+          a.x + t * e.dx + offset * e.dz,
+          a.z + t * e.dz - offset * e.dx,
+          -side * e.dz,
+          side * e.dx,
+          width,
+        );
+        const building = buildings[buildings.length - 1];
+        building.shop = shop;
+        if (shop === "bakery") bakery = building;
+        if (shop === "bookshop") bookshop = building;
+        along += width;
+      }
     }
   }
   for (const b of buildings) {
@@ -431,7 +394,14 @@ export function generateCity(seed: string) {
     b.facadeWidth = business
       ? business.width * storefrontScale(business)
       : residentialFrontage;
-    const offset = b.facadeWidth * (asset.doorX / asset.width - 0.5);
+    const doorOffset = b.facadeWidth * (asset.doorX / asset.width - 0.5);
+    if (b.corner) {
+      // The front meets the corner at local X = corner. On the side it
+      // meets at local X = -corner, so the two images use opposite orientations.
+      b.frontMirrored = doorOffset * b.corner > 0;
+      b.sideMirrored = !b.frontMirrored;
+    }
+    const offset = b.frontMirrored ? -doorOffset : doorOffset;
     const dx = Math.cos(b.yaw) * offset;
     const dz = -Math.sin(b.yaw) * offset;
     b.entrance.x += dx;
@@ -442,6 +412,7 @@ export function generateCity(seed: string) {
     b.height =
       (asset.height - asset.eaveY) * metersPerPixel + (business?.baseY ?? 0);
   }
+  if (!bakery || !bookshop) throw new Error("Missing required route shop");
   return {
     seed,
     streets,

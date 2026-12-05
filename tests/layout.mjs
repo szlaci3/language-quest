@@ -1,6 +1,7 @@
+import { maximumBlockGap } from "../src/city/street-packing.ts";
 import { residences } from "../src/city/new-photographs.ts";
 import assert from "node:assert/strict";
-import { generateCity, canStand, contains, residentialFrontage } from "../src/city/layout.ts";
+import { generateCity, canStand, contains, halfStreet, residentialFrontage } from "../src/city/layout.ts";
 import { photographs, storefrontHeight, storefrontScale } from "../src/city/photographs.ts";
 import { tasks } from "../src/city/tasks.ts";
 
@@ -9,12 +10,13 @@ const starts = new Set(),
   bakeryLots = new Set(),
   bookLots = new Set(),
   skins = new Map(),
-  tenants = new Map();
+  shopStreets = new Map();
 const network = generateCity("reference");
 const cornerStyles = new Set();
 const cafe = photographs.cafe;
 const cafeScale = storefrontScale(cafe);
 let longestFirstTask = 0;
+let largestGap = 0;
 function check(seed) {
   const city = generateCity(seed);
   const { junctions, streets, spawn, buildings, landmarks } = city;
@@ -56,17 +58,33 @@ function check(seed) {
       );
   }
   for (const e of streets) {
-    clearSegment(node(e.from), node(e.to));
+    const start = node(e.from);
+    clearSegment(start, node(e.to));
+    let gaps = 0;
     for (const side of [-1, 1]) {
       const row = buildings
         .filter((b) => b.kind === "row" && b.id.startsWith(e.id + "/" + side + "/"))
         .sort((a, b) => (a.x - b.x) * e.dx + (a.z - b.z) * e.dz);
+      assert(row.length);
+      const inset = halfStreet + residentialFrontage;
+      const along = (b) => (b.x - start.x) * e.dx + (b.z - start.z) * e.dz;
+      const first = row[0], last = row.at(-1);
+      const endGaps = [
+        along(first) - first.width / 2 - inset,
+        e.length - inset - along(last) - last.width / 2,
+      ];
+      for (const gap of endGaps) {
+        assert(gap >= -1e-8 && gap <= maximumBlockGap + 1e-8);
+        largestGap = Math.max(largestGap, gap);
+        if (gap > 1e-8) gaps++;
+      }
       for (let i = 1; i < row.length; i++) {
         const a = row[i - 1], b = row[i];
         const distance = (b.x - a.x) * e.dx + (b.z - a.z) * e.dz;
         assert(Math.abs(distance - (a.width + b.width) / 2) < 1e-10);
       }
     }
+    assert(gaps <= 1, e.id + " has more than one end gap");
   }
   const corners = buildings.filter((b) => b.corner);
   assert(corners.length > 0);
@@ -88,7 +106,17 @@ function check(seed) {
     assert(canStand(city, b.entrance.x, b.entrance.z));
     const photo = photographs[b.shop];
     assert(photo || b.residence, "Missing image façade for " + b.id);
-    if (b.corner) assert(b.residence && !b.shop);
+    if (b.corner) {
+      assert(b.residence && !b.shop);
+      const house = residences[b.residence];
+      const authoredOffset = house.doorX / house.width - 0.5;
+      const localFrontDoor = (b.entrance.x - b.x) * Math.cos(b.yaw) -
+        (b.entrance.z - b.z) * Math.sin(b.yaw);
+      const localSideDoor = (b.sideMirrored ? -1 : 1) * authoredOffset;
+      assert(localFrontDoor * b.corner < 0);
+      assert(localSideDoor * b.corner > 0);
+    }
+    if (b.kind === "row") assert.equal(b.width, b.facadeWidth);
     if (b.residence) {
       const house = residences[b.residence];
       const aspect = (house.height - house.eaveY) / house.width;
@@ -117,12 +145,12 @@ function check(seed) {
       assert(contains(e.bounds, b.streetPoint.x, b.streetPoint.z));
       clearSegment(b.streetPoint, b.entrance);
     }
-    if (!skins.has(b.id)) {
-      skins.set(b.id, new Set());
-      tenants.set(b.id, new Set());
-    }
+    if (!skins.has(b.id)) skins.set(b.id, new Set());
     skins.get(b.id).add(b.style);
-    tenants.get(b.id).add(b.shop);
+    if (b.shop) {
+      if (!shopStreets.has(b.shop)) shopStreets.set(b.shop, new Set());
+      shopStreets.get(b.shop).add(b.street);
+    }
   }
   const bakery = shop(city.route.bakery),
     book = shop(city.route.bookshop),
@@ -172,7 +200,8 @@ assert.equal(starts.size, 3);
 assert.deepEqual(cornerStyles, new Set(Object.keys(residences)));
 assert(bakeryLots.size >= 8 && bookLots.size >= 8);
 assert([...skins.values()].every((v) => v.size === 8));
-assert([...tenants.values()].filter((v) => v.size >= 4).length > 50);
+assert.equal(shopStreets.size, 6);
+assert([...shopStreets.values()].every((segments) => segments.size >= 3));
 console.log({
   seeds: 1000,
   streets: network.streets.length,
@@ -182,4 +211,6 @@ console.log({
   bakeryLocations: bakeryLots.size,
   routeBookshops: bookLots.size,
   longestFirstTask,
+  largestGap,
+  shopStreetCounts: Object.fromEntries([...shopStreets].map(([shop, segments]) => [shop, segments.size])),
 });
