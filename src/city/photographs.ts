@@ -1,6 +1,6 @@
 import { bloemen } from "./bloemen.ts";
 import { koffiehuis } from "./koffiehuis.ts";
-import { atelier, fietsenwinkel } from "./new-photographs.ts";
+import { atelier, deBakkerij, fietsenwinkel } from "./new-photographs.ts";
 import type { Shop } from "./tasks";
 
 // The bookshop uses the same lot sizing policy as the florist.
@@ -90,6 +90,7 @@ export const photographs: Partial<Record<Shop, FacadePhoto>> = {
     sideColor: "#965c47",
   },
   bookshop: boekhandel,
+  bakery: deBakkerij,
   bikes: fietsenwinkel,
   studio: atelier,
 };

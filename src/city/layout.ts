@@ -318,14 +318,6 @@ export function generateCity(seed: string) {
   })!;
   const distance = (b: Building, p: Point) =>
     Math.hypot(b.streetPoint.x - p.x, b.streetPoint.z - p.z);
-  const bakery = choose(
-    available.filter(
-      (b) =>
-        b.street === approach.id &&
-        distance(b, junction) < approach.length * 0.58,
-    ),
-    tenants,
-  );
   // Photo fronts reserve their measured width before the rest of the row is fitted.
   const minimumFrontage = 3.5;
   const maximumEndClearance = 0.1;
@@ -348,6 +340,15 @@ export function generateCity(seed: string) {
       (widths.includes(undefined) || row.width - used <= 2 * maximumEndClearance)
     );
   }
+  const bakery = choose(
+    available.filter(
+      (b) =>
+        b.street === approach.id &&
+        distance(b, junction) < approach.length * 0.58 &&
+        fits(b, photographedWidth("bakery")),
+    ),
+    tenants,
+  );
   const bookshop = choose(
     available.filter(
       (b) =>
