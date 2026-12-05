@@ -135,16 +135,18 @@ export function createBuilder(batch: Batches, invalidate: () => void) {
       const { asset, front, parapet } = photos[shop];
       const facadeHeight = height / (1 - asset.eaveY / asset.height);
       const crest = facadeHeight - height;
-      part(
-        pitched,
-        0,
-        height,
-        -depth / 2,
-        width,
-        crest * 0.68,
-        depth,
-        "#604a41",
-      );
+      if (shop === "florist") {
+        part(
+          pitched,
+          0,
+          height,
+          -depth / 2,
+          width,
+          crest * 0.68,
+          depth,
+          "#604a41",
+        );
+      }
       part(parapet, 0, height, depth / 2 - 0.18, width, crest, 0.18, "#c8b296");
       part(
         pane,
