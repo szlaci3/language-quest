@@ -58,16 +58,18 @@ for (const model of ["gemini-3.8-live", "gemini-3.1-flash-live-preview"]) {
       Date.parse(constraints.expireTime),
   );
 }
-const tramResponse = await issueSession(request({ tramTask: tramTasks[0].id }), env);
-assert.equal(tramResponse.status, 200);
-const tramTicket = await tramResponse.json();
-assert.deepEqual(tramTicket.setup, constraints.bidiGenerateContentSetup);
-assert.equal(tramTicket.setup.model, "models/gemini-3.8-live");
-assert.deepEqual(tramTicket.setup.generationConfig.responseModalities, ["AUDIO"]);
-assert.equal(tramTicket.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Charon");
-assert.equal(tramTicket.setup.inputAudioTranscription, undefined);
-assert.equal(tramTicket.setup.tools, undefined);
-assert(tramTicket.setup.systemInstruction.parts[0].text.includes(tramTasks[0].question));
+for (const task of tramTasks) {
+  const tramResponse = await issueSession(request({ tramTask: task.id }), env);
+  assert.equal(tramResponse.status, 200);
+  const tramTicket = await tramResponse.json();
+  assert.deepEqual(tramTicket.setup, constraints.bidiGenerateContentSetup);
+  assert.equal(tramTicket.setup.model, "models/gemini-3.8-live");
+  assert.deepEqual(tramTicket.setup.generationConfig.responseModalities, ["AUDIO"]);
+  assert.equal(tramTicket.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Charon");
+  assert.equal(tramTicket.setup.inputAudioTranscription, undefined);
+  assert.equal(tramTicket.setup.tools, undefined);
+  assert(tramTicket.setup.systemInstruction.parts[0].text.includes(task.question));
+}
 globalThis.fetch = async () => new Response(null, { status: 429 });
 assert.equal((await issueSession(request(), env)).status, 429);
 console.log("Voice token broker checks passed");

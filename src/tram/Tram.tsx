@@ -68,7 +68,7 @@ export default function Tram() {
   const scene = useRef<ReturnType<typeof enterShelter> | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const recording = useRef<ReturnType<typeof createQuestionAudio> | null>(null);
-  const [queue, setQueue] = useState(shuffledTramTasks);
+  const [queue, setQueue] = useState(() => shuffledTramTasks());
   const [position, setPosition] = useState(0);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
@@ -130,12 +130,11 @@ export default function Tram() {
   function next() {
     if (position + 1 < queue.length) setPosition(position + 1);
     else {
-      setQueue(shuffledTramTasks());
+      setQueue(shuffledTramTasks(task.id));
       setPosition(0);
     }
     setFeedback(null);
     setAnswer("");
-    if (queue.length === 1) replay();
   }
 
   return (

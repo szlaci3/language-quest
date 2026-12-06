@@ -36,7 +36,7 @@ const challenges = [
     route: "tram-shelter",
     title: "Tram Stop",
     description:
-      "Read the signs in a nighttime tram shelter and explain how to get to the museum in Dutch.",
+      "Read the signs in a nighttime tram shelter and explain seven routes through Amsterdam in Dutch.",
     image: "/tram/carriage.webp",
     imageDescription: "A blue and ivory Amsterdam tram with warmly lit windows",
     features: [
