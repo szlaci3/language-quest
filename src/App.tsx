@@ -10,11 +10,13 @@ import {
   MapPin,
   Mic,
   Route,
+  TramFront,
   X,
 } from "lucide-react";
 
 const VoiceCity = lazy(() => import("./voice/VoiceCity"));
 const City = lazy(() => import("./City"));
+const Tram = lazy(() => import("./tram/Tram"));
 const wayfinding = [
   { icon: Footprints, label: "First-person" },
   { icon: Route, label: "Wayfinding" },
@@ -29,6 +31,18 @@ const challenges = [
     image: "/amsterdam.webp",
     imageDescription: "Amsterdam townhouses with red doors and a clock tower down the street",
     features: wayfinding,
+  },
+  {
+    route: "tram-shelter",
+    title: "At the tram stop",
+    description:
+      "Read the signs in a nighttime tram shelter and explain how to get to the museum in Dutch.",
+    image: "/tram/carriage.webp",
+    imageDescription: "A blue and ivory Amsterdam tram with warmly lit windows",
+    features: [
+      { icon: TramFront, label: "Transit" },
+      { icon: Ear, label: "Listening exercise" },
+    ],
   },
   {
     route: "voice-navigation",
@@ -173,6 +187,8 @@ export default function App() {
     window.addEventListener("hashchange", route);
     return () => window.removeEventListener("hashchange", route);
   }, []);
+  if (city === "#tram-shelter")
+    return <Suspense fallback={<div className="loading" lang="nl">Tramhalte laden…</div>}><Tram /></Suspense>;
   if (city === "#navigate-city" || city === "#voice-navigation")
     return (
       <Suspense fallback={<div className="loading">Opening the street…</div>}>
@@ -217,7 +233,7 @@ export default function App() {
           <div className="section-label">
             <span>AVAILABLE CHALLENGES</span>
             <i />
-            <span>02</span>
+            <span>{String(challenges.length).padStart(2, "0")}</span>
           </div>
           {challenges.map((challenge) => (
             <ChallengeCard key={challenge.route} challenge={challenge} />

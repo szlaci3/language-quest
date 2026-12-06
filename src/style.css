@@ -537,6 +537,117 @@ dialog dd {
   font-size: 13px;
 }
 
+.tram-mission h2 {
+  display: block;
+  font-size: clamp(18px, 2.2vw, 23px);
+  line-height: 1.25;
+}
+.tram-mission .tram-mission-toggle {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  text-decoration: none;
+}
+.tram-mission-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.tram-signs {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  margin: 10px 0;
+  border-block: 1px solid var(--line);
+}
+.tram-answer {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+}
+.tram-answer textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fffdf7;
+  resize: vertical;
+}
+.tram-answer .tram-submit,
+.tram-sign-dialog button {
+  justify-self: start;
+  width: fit-content;
+  padding: 8px 11px;
+  border: 1px solid #244e40;
+  border-radius: 6px;
+  background: #244e40;
+  color: #fffdf7;
+  text-decoration: none;
+}
+.tram-success {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.tram-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.tram-lines ol {
+  padding-inline-start: 22px;
+  line-height: 1.6;
+}
+.tram-map-dialog {
+  width: min(800px, 94vw);
+  padding: clamp(14px, 3vw, 24px);
+}
+.tram-map-scroll {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.city .tram-map-scroll canvas {
+  width: 100%;
+  min-width: 580px;
+  height: auto;
+  cursor: default;
+  touch-action: auto;
+}
+.tram-map-caption {
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+.tram-sign-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.tram-sign-heading h2 {
+  margin: 0;
+  font-size: clamp(24px, 5vw, 36px);
+}
+.tram-render-note {
+  position: absolute;
+  left: 20px;
+  bottom: 66px;
+  max-width: min(320px, calc(100vw - 40px));
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+}
+@media (max-width: 760px) {
+  .tram-mission {
+    top: 62px;
+    right: 12px;
+    max-height: 52dvh;
+    padding: 12px 14px;
+  }
+}
+
 .nav-dev {
   position: absolute;
   left: 12px;
