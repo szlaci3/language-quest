@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 module.exports = async ({ page, report, checkRenderer }) => {
   await page.setViewportSize({ width: 560, height: 420 });
-  await page.getByRole("link", { name: "Start challenge" }).click();
+  await page.getByRole("link", { name: "Start challenge: Navigate City" }).click();
   await page.waitForFunction(
     () =>
       window.cityNavigation && document.querySelector("canvas")?.dataset.pose,

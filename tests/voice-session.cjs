@@ -37,7 +37,7 @@ module.exports = async ({ page, report }) => {
       JSON.stringify({ toolCall: { functionCalls: [{ id, name, args }] } }),
     );
   await page.reload();
-  await page.getByRole("link", { name: "Start voice navigation" }).click();
+  await page.getByRole("link", { name: "Start challenge: Navigate by voice" }).click();
   const start = page.getByRole("button", { name: "Start microphone" });
   await start.click();
   await page

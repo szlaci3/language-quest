@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const streetDriver = require("./street-driver.cjs");
 module.exports = async ({ page, report, checkRenderer }) => {
   await page.setViewportSize({ width: 560, height: 400 });
-  await page.getByRole("link", { name: "Start challenge" }).click();
+  await page.getByRole("link", { name: "Start challenge: Navigate City" }).click();
   const { city, pose, canvas, walk, visit, node, itinerary, reset } =
     await streetDriver(page);
   report.graphics = await checkRenderer(canvas);

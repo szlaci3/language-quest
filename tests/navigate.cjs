@@ -9,7 +9,7 @@ module.exports = async ({ page, dir, checkRenderer, report }) => {
   await page.getByRole("button", { name: "Dutch", exact: true }).click();
   await page.locator(".cover img").evaluate((img) => img.decode());
   await page.screenshot({ path: path.join(dir, "journal.png") });
-  await page.getByRole("link", { name: "Start challenge" }).click();
+  await page.getByRole("link", { name: "Start challenge: Navigate City" }).click();
   const { city, canvas, pose, face, visit, reset } =
     await require("./street-driver.cjs")(page);
   report.graphics = await checkRenderer(canvas);

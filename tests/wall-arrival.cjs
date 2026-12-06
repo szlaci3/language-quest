@@ -36,7 +36,7 @@ module.exports = async ({ page, report }) => {
   for (const voice of [false, true]) {
     await page
       .getByRole("link", {
-        name: voice ? "Start voice navigation" : "Start challenge",
+        name: voice ? "Start challenge: Navigate by voice" : "Start challenge: Navigate City",
         exact: true,
       })
       .click();

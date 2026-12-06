@@ -59,7 +59,7 @@ module.exports = async ({ page, report, checkRenderer }) => {
     };
   });
   await page.reload();
-  await page.getByRole("link", { name: "Start voice navigation" }).click();
+  await page.getByRole("link", { name: "Start challenge: Navigate by voice" }).click();
   const canvas = page.getByLabel("Amsterdam street");
   await page.waitForFunction(
     () => document.querySelector("canvas")?.dataset.pose,
@@ -165,7 +165,7 @@ module.exports = async ({ page, report, checkRenderer }) => {
   report.audio = await page.evaluate(() => window.voicePackets.audioOut);
   await page.getByRole("button", { name: "End session" }).click();
   await page.getByRole("link", { name: "Field journal" }).click();
-  await page.getByRole("link", { name: "Start voice navigation" }).click();
+  await page.getByRole("link", { name: "Start challenge: Navigate by voice" }).click();
   await page.getByRole("button", { name: "Start microphone" }).click();
   await wait(() =>
     document

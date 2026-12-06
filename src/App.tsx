@@ -5,14 +5,79 @@ import {
   Check,
   ChevronDown,
   Compass,
+  Ear,
   Footprints,
   MapPin,
+  Mic,
   Route,
   X,
 } from "lucide-react";
 
 const VoiceCity = lazy(() => import("./voice/VoiceCity"));
 const City = lazy(() => import("./City"));
+const wayfinding = [
+  { icon: Footprints, label: "First-person" },
+  { icon: Route, label: "Wayfinding" },
+];
+
+const challenges = [
+  {
+    route: "navigate-city",
+    title: "Navigate City",
+    description:
+      "Step into an Amsterdam neighborhood. Read the signs, follow directions, and solve everyday clues across seven Dutch tasks.",
+    image: "/amsterdam.webp",
+    imageDescription: "Amsterdam canal lined with trees, boats, and Dutch houses",
+    features: wayfinding,
+  },
+  {
+    route: "voice-navigation",
+    title: "Navigate by voice",
+    description:
+      "Guide your assistant through Amsterdam by speaking Dutch. Find a shop using your voice.",
+    image: "/voice-street.webp",
+    imageDescription: "Street-level view of the Amsterdam neighborhood",
+    features: [
+      ...wayfinding,
+      { icon: Mic, label: "Pronunciation" },
+      { icon: Ear, label: "Listening exercise" },
+    ],
+  },
+];
+
+function ChallengeCard({ challenge }: { challenge: (typeof challenges)[number] }) {
+  const { route, title, description, image, imageDescription, features } = challenge;
+  const href = "#" + route;
+  return (
+    <article className="card" aria-labelledby={route + "-title"}>
+      <a className="cover" href={href} aria-label={`Open ${title}`}>
+        <img src={image} alt={imageDescription} />
+        <span className="location">
+          <MapPin size={14} aria-hidden="true" /> Amsterdam, The Netherlands
+        </span>
+      </a>
+      <div className="details">
+        <div className="eyebrow ochre">
+          <span className="dot" /> CITY EXPLORATION
+        </div>
+        <h2 id={route + "-title"}>{title}</h2>
+        <p>{description}</p>
+        <div className="meta">
+          {features.map(({ icon: Icon, label }) => (
+            <span key={label}>
+              <Icon size={16} aria-hidden="true" /> {label}
+            </span>
+          ))}
+        </div>
+        <a className="start" href={href} aria-label={`Start challenge: ${title}`}>
+          <Compass size={18} aria-hidden="true" />
+          Start challenge
+        </a>
+      </div>
+    </article>
+  );
+}
+
 function Guide({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -154,59 +219,9 @@ export default function App() {
             <i />
             <span>02</span>
           </div>
-          <article className="card">
-            <div className="cover">
-              <img
-                src="/amsterdam.webp"
-                alt="Amsterdam canal lined with trees, boats, and Dutch houses"
-              />
-              <span className="location">
-                <MapPin size={14} /> Amsterdam, Netherlands
-              </span>
-            </div>
-            <div className="details">
-              <div className="eyebrow ochre">
-                <span className="dot" /> CITY EXPLORATION
-              </div>
-              <h2>Navigate City</h2>
-              <p>
-                Step into an Amsterdam neighborhood. Read the signs, follow
-                directions, and solve everyday clues across seven Dutch tasks.
-              </p>
-              <div className="meta">
-                <span>
-                  <Footprints size={16} /> First-person
-                </span>
-                <span>
-                  <Route size={16} /> Wayfinding
-                </span>
-              </div>
-              <a className="start" href="#navigate-city">
-                <Compass size={18} />
-                Start challenge
-              </a>
-            </div>
-          </article>
-          <article className="voice-card">
-            <img
-              className="voice-thumbnail"
-              src="/voice-street.webp"
-              width="870"
-              height="540"
-              alt="Street-level view of the Amsterdam neighborhood in Voice Navigation"
-            />
-            <div>
-              <h2>Voice Navigation</h2>
-              <p>
-                Guide your assistant through Amsterdam by speaking Dutch. Find a
-                shop using your voice.
-              </p>
-            </div>
-            <a className="start" href="#voice-navigation">
-              <Compass size={18} />
-              Start voice navigation
-            </a>
-          </article>
+          {challenges.map((challenge) => (
+            <ChallengeCard key={challenge.route} challenge={challenge} />
+          ))}
         </section>
       </main>
       <footer>
