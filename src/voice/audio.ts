@@ -4,6 +4,7 @@ export function createAudio() {
     latencyHint: "interactive",
   });
   const ready = context.resume();
+  void ready.catch(() => {});
   let stream: MediaStream | undefined,
     node: AudioWorkletNode | undefined,
     closed = false,
@@ -15,6 +16,9 @@ export function createAudio() {
     next = 0;
   }
   return {
+    resume() {
+      return context.resume();
+    },
     async capture(send: (data: string) => void, lost: () => void) {
       await ready;
       if (!navigator.mediaDevices?.getUserMedia)

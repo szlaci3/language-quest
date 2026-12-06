@@ -34,7 +34,7 @@ const challenges = [
   },
   {
     route: "tram-shelter",
-    title: "At the tram stop",
+    title: "Tram Stop",
     description:
       "Read the signs in a nighttime tram shelter and explain how to get to the museum in Dutch.",
     image: "/tram/carriage.webp",
@@ -46,7 +46,7 @@ const challenges = [
   },
   {
     route: "voice-navigation",
-    title: "Navigate by voice",
+    title: "Navigate by Voice",
     description:
       "Guide your assistant through Amsterdam by speaking Dutch. Find a shop using your voice.",
     image: "/voice-street.webp",

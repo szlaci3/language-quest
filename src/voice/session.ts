@@ -1,6 +1,7 @@
 import type { NavigationAPI } from "../city/navigation";
 import { parseCommand } from "../city/navigation";
 import { createAudio } from "./audio";
+import { openLiveSocket, pcmSampleRate, readLiveMessage } from "./live";
 import type { missions } from "./missions";
 type Mission = (typeof missions)[number];
 export interface VoiceStatus {
@@ -176,18 +177,12 @@ export function startVoice(
               : "Could not start a voice session."),
         );
       asyncTools = ticket.asynchronous;
-      socket = new WebSocket(
-        "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" +
-          encodeURIComponent(ticket.token),
-      );
-      socket.binaryType = "arraybuffer";
+      socket = openLiveSocket(ticket.token);
       socket.onopen = () => send({ setup: ticket.setup });
       socket.onmessage = ({ data }) => {
         if (closed) return;
         try {
-          const m: Message = JSON.parse(
-            typeof data === "string" ? data : new TextDecoder().decode(data),
-          );
+          const m: Message = readLiveMessage(data);
           if (m.setupComplete) {
             connected = true;
             clearTimeout(connectionTimer);
@@ -226,10 +221,7 @@ export function startVoice(
           for (const part of content?.modelTurn?.parts ?? []) {
             const a = part.inlineData;
             if (a?.mimeType.startsWith("audio/pcm"))
-              audio.play(
-                a.data,
-                Number(/rate=(\d+)/.exec(a.mimeType)?.[1] ?? 24000),
-              );
+              audio.play(a.data, pcmSampleRate(a.mimeType));
           }
         } catch {
           end(

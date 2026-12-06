@@ -3,16 +3,14 @@ import { museumStop, shelterStop } from "./network.ts";
 export type TramTask = {
   id: string;
   question: string;
-  audio?: string;
   required: readonly RegExp[];
 };
 
-const tramTasks: readonly TramTask[] = [
+export const tramTasks: readonly TramTask[] = [
   {
     id: "museumplein",
     question:
       "Hoe kom ik bij het museum? Zoek het op en vertel me welke trams ik neem, hoeveel haltes ik rijd en waar ik overstap en uitstap.",
-    audio: "/tram/museumplein.wav",
     required: [
       /\b(?:tram|lijn)\s*7\b/,
       /\b(?:5|vijf)\s+haltes?\b/,

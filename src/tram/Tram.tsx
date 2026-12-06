@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Volume2 } from "lucide-react";
 import { enterShelter } from "./shelter";
 import { matchesTramAnswer, shuffledTramTasks, signs } from "./tasks";
 import { drawTramNetwork, museumStop, networkMap, tramLines, transferStop } from "./network";
+import { createQuestionAudio } from "./question-audio";
 
 const controls = [
   ["left", "Links draaien", ArrowLeft],
@@ -10,16 +11,6 @@ const controls = [
   ["backward", "Achteruit", ArrowDown],
   ["right", "Rechts draaien", ArrowRight],
 ] as const;
-
-function speak(question: string) {
-  if (!("speechSynthesis" in window)) return false;
-  const message = new SpeechSynthesisUtterance(question);
-  message.lang = "nl-NL";
-  message.rate = 0.9;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(message);
-  return true;
-}
 
 function NetworkMap() {
   const map = useRef<HTMLCanvasElement>(null);
@@ -53,14 +44,14 @@ export default function Tram() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ReturnType<typeof enterShelter> | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const recording = useRef<HTMLAudioElement>(null);
+  const recording = useRef<ReturnType<typeof createQuestionAudio> | null>(null);
   const [queue, setQueue] = useState(shuffledTramTasks);
   const [position, setPosition] = useState(0);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
   const [sign, setSign] = useState(0);
   const [error, setError] = useState(false);
-  const [audioUnavailable, setAudioUnavailable] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<"idle" | "loading" | "error">("idle");
   const [questionOpen, setQuestionOpen] = useState(true);
   const task = queue[position];
 
@@ -87,28 +78,24 @@ export default function Tram() {
     };
   }, []);
 
-  useEffect(() => {
-    const audio = recording.current;
-    if (audio) void audio.play().catch(() => undefined);
-    else speak(task.question);
-    return () => {
-      audio?.pause();
-      window.speechSynthesis?.cancel();
-    };
-  }, [task]);
-
-  function replay() {
-    setAudioUnavailable(false);
-    const audio = recording.current;
-    if (!audio) {
-      setAudioUnavailable(!speak(task.question));
-      return;
+  const replay = useCallback(() => {
+    try {
+      recording.current ??= createQuestionAudio(setAudioStatus);
+      void recording.current.play(task.id);
+    } catch {
+      setAudioStatus("error");
     }
-    audio.currentTime = 0;
-    void audio.play().catch(() => {
-      if (recording.current === audio) setAudioUnavailable(!speak(task.question));
-    });
-  }
+  }, [task.id]);
+
+  useEffect(() => {
+    replay();
+    return () => recording.current?.stop();
+  }, [replay]);
+
+  useEffect(() => () => {
+    recording.current?.close();
+    recording.current = null;
+  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -129,7 +116,6 @@ export default function Tram() {
   return (
     <main className="city tram" lang="nl">
       <canvas ref={canvas} tabIndex={0} aria-label="Amsterdams tramwachthokje" />
-      {task.audio && <audio key={task.id} ref={recording} src={task.audio} preload="auto" />}
       <a className="journal-link" href="#"><ArrowLeft size={17} /> Reisdagboek</a>
       <aside className="mission tram-mission">
         <button type="button" className="tram-mission-toggle" aria-expanded={questionOpen}
@@ -141,7 +127,10 @@ export default function Tram() {
           <button type="button" onClick={replay}>
             <Volume2 size={16} /> Luister opnieuw
           </button>
-          {audioUnavailable && <p>Deze browser kan de vraag niet voorlezen.</p>}
+          <div role="status">
+            {audioStatus === "loading" && "Vraag wordt geladen…"}
+            {audioStatus === "error" && "De stem is tijdelijk niet beschikbaar. Probeer opnieuw of lees de vraag hierboven."}
+          </div>
           <div className="tram-signs" aria-label="Informatie in het wachthokje">
             {signs.map((entry, index) => (
               <button type="button" key={entry.title} onClick={() => readSign(index)}>{entry.title}</button>

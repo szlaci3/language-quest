@@ -1,6 +1,7 @@
 import { targetLanguage } from "../../src/language.ts";
 import { missions } from "../../src/voice/missions.ts";
 import { shopTypes } from "../../src/city/tasks.ts";
+import { tramTasks } from "../../src/tram/tasks.ts";
 
 export const config = {
   path: "/api/voice-session",
@@ -17,7 +18,9 @@ export async function issueSession(
     return reply({ error: "Invalid origin." }, 403);
   const body = await req.json().catch(() => null);
   const mission = missions.find((m) => m.shop === body?.mission);
-  if (!mission) return reply({ error: "Unknown mission." }, 400);
+  const tramTask = tramTasks.find((task) => task.id === body?.tramTask);
+  if ((!mission && !tramTask) || (mission && tramTask))
+    return reply({ error: "Unknown mission." }, 400);
   if (!env.GEMINI_API_KEY)
     return reply(
       {
@@ -77,9 +80,23 @@ export async function issueSession(
         "Read player pose, compass heading, movement, nearby landmarks and most recent command result.",
     },
   ];
-  const setup = {
+  const voice = {
     model: "models/" + model,
     generationConfig: { responseModalities: ["AUDIO"] },
+  };
+  const setup = tramTask ? {
+    ...voice,
+    generationConfig: {
+      ...voice.generationConfig,
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Charon" } } },
+    },
+    systemInstruction: {
+      parts: [{
+        text: `Lees de volgende vraag één keer letterlijk voor, in natuurlijk Nederlands. Zeg alleen de vraag en geef geen antwoord. De vraag is: ${tramTask.question}`,
+      }],
+    },
+  } : {
+    ...voice,
     inputAudioTranscription: {
       languageCodes: [targetLanguage.code],
       customVocabulary: [
