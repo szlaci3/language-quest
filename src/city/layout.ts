@@ -23,6 +23,8 @@ const blockInset = halfStreet + depth;
 const houseStyles = ["brick", "plaster", "corner"] as const;
 const adjustableWallWidth =
   residentialFrontage * (adjustableHouse.imageWidth / adjustableHouse.width - 1);
+const defaultWallExtension = adjustableWallWidth * 0.2;
+
 export interface Junction extends Point {
   id: string;
   kind: "crossroads" | "tee" | "bend" | "end";
@@ -407,10 +409,11 @@ export function generateCity(seed: string) {
         );
         const building = buildings[buildings.length - 1];
         building.shop = shop;
-        if (!shop && (extra > 0 || building.style === 0)) {
+        // A tight gap may need less than the default. Fully packed rows use fixed-width houses.
+        if (extra > 0) {
           building.residence = "adjustable";
           building.wallExtension = extra;
-          building.frontMirrored = extra > 0 && (nearStart ? 1 : -1) !== side;
+          building.frontMirrored = (nearStart ? 1 : -1) !== side;
         }
         if (shop === "bakery") bakery = building;
         if (shop === "bookshop") bookshop = building;
@@ -443,11 +446,20 @@ export function generateCity(seed: string) {
     }
     const remainder = end - start - houses.length * residentialFrontage;
     const extendLeft = first.style % 2 === 0;
+    const primary = extendLeft ? first : last;
+    const secondary = extendLeft ? last : first;
+    const secondaryGap = extendLeft ? rightGap : leftGap;
+    // At a continuous frontage, share the spare width if the other end also
+    // needs a filler, or if it can host a default-width variant for variety.
+    const shareExtension = secondaryGap > 0 || (houses.length > 2 && secondary.style === 0);
+    const secondaryExtension = shareExtension
+      ? Math.max(defaultWallExtension, secondaryGap)
+      : 0;
+    const primaryExtension = remainder + leftGap + rightGap - secondaryExtension;
     let cursor = start - leftGap;
     for (const b of houses) {
-      const extra = (b === first ? leftGap : 0) +
-        (b === last ? rightGap : 0) +
-        (b === (extendLeft ? first : last) ? remainder : 0);
+      const extra = b === secondary ? secondaryExtension
+        : b === primary ? primaryExtension : 0;
       b.width = residentialFrontage + extra;
       const center = cursor + b.width / 2;
       cursor += b.width;

@@ -18,6 +18,7 @@ const cafeScale = storefrontScale(cafe);
 let longestFirstTask = 0;
 let largestGap = 0;
 const croppedWalls = new Set();
+const extensionRanges = new Set();
 function check(seed) {
   const city = generateCity(seed);
   const { junctions, streets, spawn, buildings, landmarks } = city;
@@ -157,7 +158,19 @@ function check(seed) {
       const wall = b.wallExtension;
       const scale = residentialFrontage / adjustableHouse.width;
       const maxWall = (adjustableHouse.imageWidth - adjustableHouse.width) * scale;
-      assert(wall >= 0 && wall <= maxWall);
+      assert(wall > 0 && wall <= maxWall);
+      const preferredWidth = maxWall * 0.2;
+      if (Math.abs(wall - preferredWidth) < 1e-8) extensionRanges.add("default");
+      else if (wall < preferredWidth) {
+        assert.equal(b.kind, "row");
+        const e = streets.find((street) => street.id === b.street);
+        const start = node(e.from);
+        const along = (b.x - start.x) * e.dx + (b.z - start.z) * e.dz;
+        const inset = halfStreet + residentialFrontage;
+        assert(Math.abs(along - b.width / 2 - inset) < 1e-8 ||
+          Math.abs(e.length - inset - along - b.width / 2) < 1e-8);
+        extensionRanges.add("tight gap");
+      } else extensionRanges.add("wide");
       assert(Math.abs(b.facadeWidth - residentialFrontage - wall) < 1e-10);
       assert(Math.abs(b.height - adjustableHouse.height * scale) < 1e-10);
       assert(Math.abs((adjustableHouse.height - adjustableHouse.groundFloorY) * scale - storefrontHeight) < 1e-10);
@@ -248,6 +261,7 @@ for (let i = 0; i < 1000; i++) check(String(i));
 assert.equal(starts.size, 3);
 assert.deepEqual(cornerStyles, new Set(["brick", "plaster", "corner"]));
 assert.deepEqual(croppedWalls, new Set([true, false]));
+assert.deepEqual(extensionRanges, new Set(["default", "tight gap", "wide"]));
 assert(bakeryLots.size >= 8 && bookLots.size >= 8);
 assert([...skins.values()].every((v) => v.size === 8));
 assert.equal(shopStreets.size, 6);
