@@ -27,7 +27,7 @@ const challenges = [
     description:
       "Step into an Amsterdam neighborhood. Read the signs, follow directions, and solve everyday clues across seven Dutch tasks.",
     image: "/amsterdam.webp",
-    imageDescription: "Amsterdam canal lined with trees, boats, and Dutch houses",
+    imageDescription: "Amsterdam townhouses with red doors and a clock tower down the street",
     features: wayfinding,
   },
   {
@@ -36,7 +36,7 @@ const challenges = [
     description:
       "Guide your assistant through Amsterdam by speaking Dutch. Find a shop using your voice.",
     image: "/voice-street.webp",
-    imageDescription: "Street-level view of the Amsterdam neighborhood",
+    imageDescription: "Amsterdam crossroads with a brick corner house and blue doors",
     features: [
       ...wayfinding,
       { icon: Mic, label: "Pronunciation" },
