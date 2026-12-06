@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Volume2 } from "lucide-react";
 import { enterShelter } from "./shelter";
-import { matchesTramAnswer, shuffledTramTasks, signs } from "./tasks";
-import { drawTramNetwork, museumStop, networkMap, tramLines, transferStop } from "./network";
+import { matchesTramAnswer, shuffledTramTasks } from "./tasks";
+import { drawTramNetwork, networkMap, shelterStop, tramLines } from "./network";
+import { createStopBoard, durationLabel, gvbLogo, panels, type StopBoard } from "./panels";
 import { createQuestionAudio } from "./question-audio";
 
 const controls = [
@@ -22,7 +23,8 @@ function NetworkMap() {
     <>
       <div className="tram-map-scroll" tabIndex={0} role="region" aria-label="Tramkaart">
         <canvas ref={map} width={networkMap.width} height={networkMap.height}
-          aria-label="Kaart met tramlijnen 5, 7, 12, 19 en 26 en hun overstaphaltes" role="img" />
+          aria-label={`Kaart met tramlijnen ${tramLines.map((line) => line.number).sort((a, b) => a - b).join(", ")} en hun overstaphaltes`}
+          role="img" />
       </div>
       <p className="tram-map-caption">Vereenvoudigd spelnet van Amsterdam</p>
       <details>
@@ -40,6 +42,27 @@ function NetworkMap() {
   );
 }
 
+function StopBoardView({ board }: { board: StopBoard }) {
+  return (
+    <>
+      <p>Rijtijd vanaf de vorige halte</p>
+      <div className="tram-stop-board">
+        {board.map((line) => (
+          <table key={line.number}>
+            <caption><span className="tram-line-badge" style={{ backgroundColor: line.color }}>{line.number}</span></caption>
+            <thead><tr><th scope="col">Halte</th><th scope="col">Rijtijd</th></tr></thead>
+            <tbody>
+              {line.rows.map((row) => (
+                <tr key={row.name}><th scope="row">{row.name}</th><td>{durationLabel(row.minutes)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function Tram() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ReturnType<typeof enterShelter> | null>(null);
@@ -50,10 +73,12 @@ export default function Tram() {
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
   const [sign, setSign] = useState(0);
+  const [stopBoard] = useState(createStopBoard);
   const [error, setError] = useState(false);
   const [audioStatus, setAudioStatus] = useState<"idle" | "loading" | "error">("idle");
   const [questionOpen, setQuestionOpen] = useState(true);
   const task = queue[position];
+  const panel = panels[sign];
 
   function readSign(index: number) {
     scene.current?.clear();
@@ -64,7 +89,7 @@ export default function Tram() {
   useEffect(() => {
     let active = true;
     try {
-      scene.current = enterShelter(canvas.current!, readSign, () => {
+      scene.current = enterShelter(canvas.current!, stopBoard, readSign, () => {
         if (active) setError(true);
       });
     } catch (problem) {
@@ -76,7 +101,7 @@ export default function Tram() {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, []);
+  }, [stopBoard]);
 
   const replay = useCallback(() => {
     try {
@@ -132,8 +157,9 @@ export default function Tram() {
             {audioStatus === "error" && "De stem is tijdelijk niet beschikbaar. Probeer opnieuw of lees de vraag hierboven."}
           </div>
           <div className="tram-signs" aria-label="Informatie in het wachthokje">
-            {signs.map((entry, index) => (
-              <button type="button" key={entry.title} onClick={() => readSign(index)}>{entry.title}</button>
+            {panels.map((entry, index) => (
+              <button type="button" key={index} aria-label={`${entry.title}, paneel ${index + 1}`}
+                onClick={() => readSign(index)}>{entry.title}</button>
             ))}
           </div>
           <form className="tram-answer" onSubmit={submit}>
@@ -170,16 +196,19 @@ export default function Tram() {
           ><Icon size={20} /></button>
         ))}
       </div>
-      <dialog ref={dialog} className={`tram-sign-dialog${sign === 0 ? " tram-map-dialog" : ""}`} aria-labelledby="tram-sign-title"
+      <dialog ref={dialog} className="tram-sign-dialog tram-map-dialog" aria-labelledby="tram-sign-title"
         onClose={() => canvas.current?.focus({ preventScroll: true })}>
         <div className="tram-sign-heading">
-          <h2 id="tram-sign-title">{signs[sign].title}</h2>
+          <h2 id="tram-sign-title">{panel.title}</h2>
+          <img className="tram-gvb-logo" src={gvbLogo} alt="GVB" />
           <form method="dialog"><button>Sluiten</button></form>
         </div>
-        <p>{signs[sign].subtitle}</p>
-        {sign === 0 && <NetworkMap />}
-        {sign === 1 && <p>Neem lijn 7 richting {transferStop}. Daar kun je overstappen op lijn 5 richting Van Hallstraat.</p>}
-        {sign === 2 && <p>Tram 5 en 12 stoppen bij {museumStop}. Vanaf de halte zie je het museum.</p>}
+        {panel.type === "map" ? (
+          <>
+            <p>Je bent bij {shelterStop}</p>
+            <NetworkMap />
+          </>
+        ) : <StopBoardView board={stopBoard} />}
       </dialog>
       {error && <p className="tram-render-note" role="status">Het wachthokje kon niet worden geladen. Je kunt de borden nog lezen en antwoorden.</p>}
     </main>

@@ -25,10 +25,16 @@ const stops = {
   vanHall: { name: "Van Hallstraat", x: 88, y: 218 },
   rijksmuseum: { name: "Rijksmuseum", x: 267, y: 310, labelX: 295 },
   centraal: { name: "Centraal Station", x: 133, y: 366 },
-  sloterdijk: { name: "Station Sloterdijk", x: 264, y: 44, above: true },
-  admiraal: { name: "Admiraal de Ruijterweg", x: 423, y: 44, above: true },
-  terminal: { name: "Passagiersterminal", x: 298, y: 366 },
-  rietlandpark: { name: "Rietlandpark", x: 466, y: 366 },
+  flevopark: { name: "Flevopark", x: 62, y: 44, above: true },
+  muiderpoort: { name: "Muiderpoortstation", x: 176, y: 44, above: true },
+  wijttenbach: { name: "Wijttenbachstraat", x: 303, y: 44, above: true },
+  oosterpark: { name: "Oosterpark", x: 423, y: 44, above: true },
+  weesperplein: { name: "Weesperplein", x: 524, y: 44, above: true },
+  frederiksplein: { name: "Frederiksplein", x: 637, y: 44, above: true },
+  muziekgebouw: { name: "Muziekgebouw", x: 246, y: 366 },
+  kattenburg: { name: "Kattenburg", x: 348, y: 366 },
+  rietlandpark: { name: "Rietlandpark", x: 447, y: 366 },
+  zuiderzeeweg: { name: "Zuiderzeeweg", x: 548, y: 366 },
   ijburg: { name: "IJburg", x: 638, y: 366 },
 } satisfies Record<string, MapStop>;
 
@@ -53,12 +59,14 @@ export const tramLines: readonly Line[] = [
     stops: [stops.museum, stops.rijksmuseum, stops.centraal],
   },
   {
-    number: 19, color: "#426541",
-    stops: [stops.leidseplein, stops.admiraal, stops.sloterdijk],
+    number: 3, color: "#426541",
+    stops: [stops.flevopark, stops.muiderpoort, stops.wijttenbach,
+      stops.oosterpark, stops.weesperplein, stops.frederiksplein, stops.leidseplein],
   },
   {
-    number: 26, color: "#8a550e",
-    stops: [stops.centraal, stops.terminal, stops.rietlandpark, stops.ijburg],
+    number: 10, color: "#8a550e",
+    stops: [stops.centraal, stops.muziekgebouw, stops.kattenburg,
+      stops.rietlandpark, stops.zuiderzeeweg, stops.ijburg],
   },
 ];
 

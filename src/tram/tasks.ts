@@ -1,5 +1,3 @@
-import { museumStop, shelterStop } from "./network.ts";
-
 export type TramTask = {
   id: string;
   question: string;
@@ -39,9 +37,3 @@ export function matchesTramAnswer(task: TramTask, answer: string) {
     .trim();
   return task.required.every((phrase) => phrase.test(normalized));
 }
-
-export const signs = [
-  { title: "Lijnennet", subtitle: `Je bent bij ${shelterStop}` },
-  { title: "Dienstregeling", subtitle: "Richting en overstappen" },
-  { title: "Naar het museum?", subtitle: `Stap uit bij ${museumStop}` },
-] as const;

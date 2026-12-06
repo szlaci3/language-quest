@@ -14,8 +14,8 @@ import {
   type Texture,
 } from "three";
 import type { Motion } from "../city/controller";
-import { signs } from "./tasks";
-import { drawTramNetwork, museumStop, networkMap, transferStop } from "./network";
+import { transferStop } from "./network";
+import { drawPanel, gvbLogo, panels, type StopBoard } from "./panels";
 
 const width = 6;
 const height = 2.4;
@@ -26,41 +26,25 @@ const keys: Record<string, Motion> = {
   KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
 };
 
-function signTexture(index: number) {
+function signTexture(panel: (typeof panels)[number], board: StopBoard) {
   const image = document.createElement("canvas");
   image.width = 720;
   image.height = 1400;
   const ctx = image.getContext("2d")!;
   ctx.scale(2, 2);
-  ctx.fillStyle = "#222a2e";
-  ctx.font = "bold 37px system-ui";
-  ctx.fillText(signs[index].title, 20, 72);
-  ctx.font = "22px system-ui";
-  ctx.fillText(signs[index].subtitle, 20, 115);
-
-  if (index === 0) {
-    ctx.save();
-    ctx.translate(10, 161);
-    ctx.scale(340 / networkMap.width, 340 / networkMap.width);
-    drawTramNetwork(ctx);
-    ctx.restore();
-    ctx.font = "19px system-ui";
-    ctx.fillText("Vereenvoudigd spelnet", 20, 405);
-    ctx.fillText("Tik op de kaart om in te zoomen.", 20, 444, 320);
-  } else {
-    const lines = index === 1
-      ? ["Lijn 7", `Richting ${transferStop}`, "", `Overstap bij ${transferStop}`, "", "Lijn 5", "Richting Van Hallstraat"]
-      : ["Museumkwartier", "", `Halte ${museumStop}`, "Tram 5 en 12", "", "Vanaf de halte zie je", "het museum."];
-    ctx.font = "23px system-ui";
-    lines.forEach((line, i) => ctx.fillText(line, 20, 205 + i * 44));
-  }
   const texture = new CanvasTexture(image);
   texture.colorSpace = SRGBColorSpace;
-  return texture;
+  function draw(logo?: HTMLImageElement) {
+    drawPanel(ctx, panel, board, logo);
+    texture.needsUpdate = true;
+  }
+  draw();
+  return { texture, draw };
 }
 
 export function enterShelter(
   canvas: HTMLCanvasElement,
+  board: StopBoard,
   inspect: (index: number) => void,
   onError: () => void,
 ) {
@@ -139,10 +123,19 @@ export function enterShelter(
   destination.position.set(0.30, 2.19, carriage.position.z - 0.003);
   destination.rotation.y = Math.PI;
 
-  const readables = signs.map((_, index) => {
-    const texture = signTexture(index);
-    resources.push(texture);
-    const panel = plane(0.88, 1.9, texture);
+  const mapSign = signTexture(panels[0], board);
+  const stopSign = signTexture(panels[1], board);
+  resources.push(mapSign.texture, stopSign.texture);
+  const logo = new Image();
+  logo.onload = () => {
+    if (disposed) return;
+    mapSign.draw(logo);
+    stopSign.draw(logo);
+    redraw();
+  };
+  logo.src = gvbLogo;
+  const readables = panels.map((entry, index) => {
+    const panel = plane(0.88, 1.9, entry.type === "map" ? mapSign.texture : stopSign.texture);
     panel.position.set(-2.48 + 0.95 * index, 1.26, rear.position.z + 0.004);
     return panel;
   });

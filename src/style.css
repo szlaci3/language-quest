@@ -629,6 +629,48 @@ dialog dd {
   margin: 0;
   font-size: clamp(24px, 5vw, 36px);
 }
+.tram-gvb-logo {
+  width: clamp(54px, 12vw, 92px);
+  height: auto;
+  margin-left: auto;
+}
+.tram-stop-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.tram-stop-board table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.tram-stop-board caption,
+.tram-stop-board th {
+  text-align: left;
+}
+.tram-line-badge {
+  display: inline-block;
+  min-width: 32px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: #fff9e9;
+  text-align: center;
+  font-weight: 700;
+}
+.tram-stop-board th,
+.tram-stop-board td {
+  padding: 6px 5px;
+  border-bottom: 1px solid var(--line);
+}
+.tram-stop-board tbody th {
+  font-weight: 400;
+}
+.tram-stop-board td,
+.tram-stop-board th:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
 .tram-render-note {
   position: absolute;
   left: 20px;
