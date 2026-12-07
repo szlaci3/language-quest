@@ -4,7 +4,8 @@ import { enterShelter } from "./shelter";
 import { matchesTramAnswer, shuffledTramTasks } from "./tasks";
 import { drawTramNetwork, networkMap, shelterStop, tramLines } from "./network";
 import { createStopBoard, durationLabel, gvbLogo, panels, type StopBoard } from "./panels";
-import { createQuestionAudio } from "./question-audio";
+import { createQuestionAudio, type AudioStatus } from "./question-audio";
+import { createTramEntry, type TramEntry } from "./recordings";
 
 const controls = [
   ["left", "Links draaien", ArrowLeft],
@@ -63,19 +64,20 @@ function StopBoardView({ board }: { board: StopBoard }) {
   );
 }
 
-export default function Tram() {
+export default function Tram({ entry }: { entry: TramEntry | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ReturnType<typeof enterShelter> | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const recording = useRef<ReturnType<typeof createQuestionAudio> | null>(null);
-  const [queue, setQueue] = useState(() => shuffledTramTasks());
+  const [initial] = useState(() => entry ?? createTramEntry());
+  const [queue, setQueue] = useState(initial.queue);
   const [position, setPosition] = useState(0);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
   const [sign, setSign] = useState(0);
   const [stopBoard] = useState(createStopBoard);
   const [error, setError] = useState(false);
-  const [audioStatus, setAudioStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [audioStatus, setAudioStatus] = useState<AudioStatus>("idle");
   const [questionOpen, setQuestionOpen] = useState(true);
   const task = queue[position];
   const panel = panels[sign];
@@ -103,24 +105,22 @@ export default function Tram() {
     };
   }, [stopBoard]);
 
-  const replay = useCallback(() => {
+  const playQuestion = useCallback((id: string) => {
     try {
-      recording.current ??= createQuestionAudio(setAudioStatus);
-      void recording.current.play(task.id);
+      recording.current ??= createQuestionAudio(setAudioStatus, initial.started);
+      void recording.current.play(id);
     } catch {
       setAudioStatus("error");
     }
-  }, [task.id]);
+  }, [initial]);
 
   useEffect(() => {
-    replay();
-    return () => recording.current?.stop();
-  }, [replay]);
-
-  useEffect(() => () => {
-    recording.current?.close();
-    recording.current = null;
-  }, []);
+    playQuestion(initial.queue[0].id);
+    return () => {
+      recording.current?.close();
+      recording.current = null;
+    };
+  }, [initial, playQuestion]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,10 +128,14 @@ export default function Tram() {
   }
 
   function next() {
-    if (position + 1 < queue.length) setPosition(position + 1);
-    else {
-      setQueue(shuffledTramTasks(task.id));
+    if (position + 1 < queue.length) {
+      setPosition(position + 1);
+      playQuestion(queue[position + 1].id);
+    } else {
+      const nextQueue = shuffledTramTasks(task.id);
+      setQueue(nextQueue);
       setPosition(0);
+      playQuestion(nextQueue[0].id);
     }
     setFeedback(null);
     setAnswer("");
@@ -148,11 +152,12 @@ export default function Tram() {
         </button>
         <div id="tram-question" hidden={!questionOpen}>
           <h2>{task.question}</h2>
-          <button type="button" onClick={replay}>
+          <button type="button" onClick={() => playQuestion(task.id)}>
             <Volume2 size={16} /> Luister opnieuw
           </button>
           <div role="status">
             {audioStatus === "loading" && "Vraag wordt geladen…"}
+            {audioStatus === "blocked" && "Klik op Luister opnieuw om de vraag te horen."}
             {audioStatus === "error" && "De stem is tijdelijk niet beschikbaar. Probeer opnieuw of lees de vraag hierboven."}
           </div>
           <div className="tram-signs" aria-label="Informatie in het wachthokje">

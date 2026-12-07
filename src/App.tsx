@@ -1,5 +1,6 @@
 import { targetLanguage } from "./language";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEventHandler } from "react";
+import { createTramEntry, type TramEntry } from "./tram/recordings";
 import {
   BookOpen,
   Check,
@@ -59,12 +60,15 @@ const challenges = [
   },
 ];
 
-function ChallengeCard({ challenge }: { challenge: (typeof challenges)[number] }) {
+function ChallengeCard({ challenge, onOpen }: {
+  challenge: (typeof challenges)[number];
+  onOpen?: MouseEventHandler<HTMLAnchorElement>;
+}) {
   const { route, title, description, image, imageDescription, features } = challenge;
   const href = "#" + route;
   return (
     <article className="card" aria-labelledby={route + "-title"}>
-      <a className="cover" href={href} aria-label={`Open ${title}`}>
+      <a className="cover" href={href} onClick={onOpen} aria-label={`Open ${title}`}>
         <img src={image} alt={imageDescription} />
         <span className="location">
           <MapPin size={14} aria-hidden="true" /> Amsterdam, The Netherlands
@@ -83,7 +87,7 @@ function ChallengeCard({ challenge }: { challenge: (typeof challenges)[number] }
             </span>
           ))}
         </div>
-        <a className="start" href={href} aria-label={`Start challenge: ${title}`}>
+        <a className="start" href={href} onClick={onOpen} aria-label={`Start challenge: ${title}`}>
           <Compass size={18} aria-hidden="true" />
           Start challenge
         </a>
@@ -181,14 +185,21 @@ function Language({ target }: { target?: boolean }) {
 }
 export default function App() {
   const [city, setCity] = useState(location.hash);
+  const tramEntry = useRef<TramEntry>(null);
   const [guide, setGuide] = useState(false);
   useEffect(() => {
-    const route = () => setCity(location.hash);
+    const route = () => {
+      if (location.hash !== "#tram-shelter") {
+        tramEntry.current?.started?.audio.pause();
+        tramEntry.current = null;
+      }
+      setCity(location.hash);
+    };
     window.addEventListener("hashchange", route);
     return () => window.removeEventListener("hashchange", route);
   }, []);
   if (city === "#tram-shelter")
-    return <Suspense fallback={<div className="loading" lang="nl">Tramhalte laden…</div>}><Tram /></Suspense>;
+    return <Suspense fallback={<div className="loading" lang="nl">Tramhalte laden…</div>}><Tram entry={tramEntry.current} /></Suspense>;
   if (city === "#navigate-city" || city === "#voice-navigation")
     return (
       <Suspense fallback={<div className="loading">Opening the street…</div>}>
@@ -236,7 +247,13 @@ export default function App() {
             <span>{String(challenges.length).padStart(2, "0")}</span>
           </div>
           {challenges.map((challenge) => (
-            <ChallengeCard key={challenge.route} challenge={challenge} />
+            <ChallengeCard key={challenge.route} challenge={challenge}
+              onOpen={challenge.route === "tram-shelter" ? (event) => {
+                if (event.defaultPrevented || event.button !== 0 ||
+                  event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                tramEntry.current?.started?.audio.pause();
+                tramEntry.current = createTramEntry(true);
+              } : undefined} />
           ))}
         </section>
       </main>

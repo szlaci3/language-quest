@@ -120,3 +120,15 @@ three-check app 'http://127.0.0.1:5173/?check&seed=1' ./tests/voice-live.cjs
 The token and disconnect checks run without a Google key. The last command uses project quota and requires a working key and network. It plays short synthesized Dutch clips generated with Gemini TTS into a browser media stream and exercises the production audio worklet, Gemini connection and rendered city. Its report measures the interval from clip end to tool arrival and the time to dispatch the command to the movement engine. Recognition and latency vary between runs. For deployment acceptance, test permission prompts, a spoken interruption during movement, and speaker echo on the target phone or computer using the Netlify HTTPS URL.
 
 A live Chromium/SwiftShader run on seed `1` measured 797 ms from the end of “Stop!” to receipt of the tool call while walking, and 811 ms while turning. Both stop calls reached the local executor within 0.5 ms of receipt. The same run verified a Dutch audio reply and completed the bakery clue. These are individual observations with synthetic input, not latency percentiles.
+
+## Tram Stop recordings
+
+Open the landing page with `?tramTask=rijksmuseum`, then click **Start challenge** on the Tram Stop card to test the pilot recording first. With no parameter, all seven quests shuffle as usual.
+
+The Rijksmuseum file was generated with Gemini 3.8 Flash-Lite TTS using `speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName = "Charon"`. To audition a different voice, use the same question from `src/tram/tasks.ts` in [Google AI Studio’s speech tool](https://aistudio.google.com/generate-speech). Ask for a verbatim reading in Netherlands Dutch at a natural, clear pace for learners. Export the take, encode it as an MP3 and register its path under the task ID in `src/tram/recordings.ts`. Check the recording again if the question text changes.
+
+The browser plays recorded questions directly and requests Gemini Live for questions that still need recordings.
+
+```sh
+three-check app 'http://127.0.0.1:5173/' ./tests/tram-recorded-audio.cjs
+```

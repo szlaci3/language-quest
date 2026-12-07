@@ -1,7 +1,9 @@
 import { createAudio } from "../voice/audio";
 import { openLiveSocket, pcmSampleRate, readLiveMessage } from "../voice/live";
+import { playRecording, recordedQuestion, type TramEntry } from "./recordings";
 
 type Clip = { data: string; rate: number };
+export type AudioStatus = "idle" | "loading" | "blocked" | "error";
 
 async function loadQuestion(id: string, signal: AbortSignal): Promise<Clip[]> {
   const response = await fetch("/api/voice-session", {
@@ -56,26 +58,46 @@ async function loadQuestion(id: string, signal: AbortSignal): Promise<Clip[]> {
   });
 }
 
-export function createQuestionAudio(setStatus: (status: "idle" | "loading" | "error") => void) {
-  const output = createAudio();
+export function createQuestionAudio(setStatus: (status: AudioStatus) => void, started?: TramEntry["started"]) {
+  let output: ReturnType<typeof createAudio> | undefined;
+  let recording: HTMLAudioElement | undefined;
   const cache = new Map<string, Clip[]>();
   let pending: { id: string; controller: AbortController } | undefined;
 
   function stop() {
     pending?.controller.abort();
     pending = undefined;
-    output.interrupt();
+    recording?.pause();
+    output?.interrupt();
   }
 
   return {
     async play(id: string) {
-      // On replay, resume while the click can still unlock audio in the browser.
-      void output.resume().catch(() => {});
-      if (pending?.id === id) return;
+      const source = recordedQuestion(id);
+      if (!source && pending?.id === id) {
+        void output?.resume().catch(() => {});
+        return;
+      }
       stop();
       const request = { id, controller: new AbortController() };
       pending = request;
       try {
+        if (source) {
+          setStatus("loading");
+          const launched = started?.id === id ? started : undefined;
+          started = undefined;
+          recording = launched?.audio ?? recording ?? new Audio();
+          if (!launched) {
+            if (recording.getAttribute("src") !== source) recording.src = source;
+            recording.currentTime = 0;
+          }
+          const status = await (launched?.result ?? playRecording(recording));
+          if (pending === request) setStatus(status);
+          return;
+        }
+        output ??= createAudio();
+        // Resume while a replay click can still unlock audio in the browser.
+        void output.resume().catch(() => {});
         let clips = cache.get(id);
         if (!clips) {
           setStatus("loading");
@@ -94,10 +116,9 @@ export function createQuestionAudio(setStatus: (status: "idle" | "loading" | "er
         if (pending === request) pending = undefined;
       }
     },
-    stop,
     close() {
       stop();
-      output.close();
+      output?.close();
     },
   };
 }
