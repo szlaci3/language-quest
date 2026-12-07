@@ -132,3 +132,15 @@ Tram Stop plays the recordings directly and starts loading the next prompt after
 ```sh
 three-check app 'http://127.0.0.1:5173/' ./tests/tram-recorded-audio.cjs
 ```
+
+## Tram Driver pilot
+
+Open `/#tram-driver` for three short excerpts from the supplied The Hague ride. The YouTube embed requests muted autoplay with native player controls. If autoplay is blocked, use the player’s Play button. The reference board below the player shows the exercise line, destination, stop and door side. The pilot uses line 17 and mock door-side cues. Confirm the line and platform sides against the footage before publishing it as a faithful route exercise.
+
+Speak through **Start microfoon**, then use **Controleer omroep** to check the four facts. The pilot uses the browser’s Dutch speech recognition where supported. The browser may send audio to its speech recognition provider. If it is unavailable or permission is denied, learners can type the announcement.
+
+```sh
+three-check app 'http://127.0.0.1:5173/' ./tests/tram-driver.cjs
+```
+
+The automated scenario substitutes the external player and browser speech recognition events. Check actual YouTube playback and microphone recognition on the deployed HTTPS page.

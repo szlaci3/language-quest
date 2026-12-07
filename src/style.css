@@ -248,6 +248,15 @@ dialog p,
   height: 100%;
   object-fit: cover;
 }
+.cover-tram-driver {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #4f6258, #202b28 76%);
+  color: #f1d59d;
+}
+.cover-tram-driver .location {
+  color: #294238;
+}
 .cover:focus-visible {
   outline: 3px solid #fcf8e9;
   outline-offset: -6px;

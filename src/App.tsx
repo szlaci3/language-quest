@@ -18,6 +18,7 @@ import {
 const VoiceCity = lazy(() => import("./voice/VoiceCity"));
 const City = lazy(() => import("./City"));
 const Tram = lazy(() => import("./tram/Tram"));
+const TramDriver = lazy(() => import("./tram-driver/TramDriver"));
 const wayfinding = [
   { icon: Footprints, label: "First-person" },
   { icon: Route, label: "Wayfinding" },
@@ -46,6 +47,19 @@ const challenges = [
     ],
   },
   {
+    route: "tram-driver",
+    title: "Tram Driver",
+    city: "The Hague",
+    description:
+      "Take the driver’s seat in The Hague. When the automatic announcements fail, read the board and make the next announcement in Dutch.",
+    image: null,
+    imageDescription: "",
+    features: [
+      { icon: TramFront, label: "Transit" },
+      { icon: Mic, label: "Speaking exercise" },
+    ],
+  },
+  {
     route: "voice-navigation",
     title: "Navigate by Voice",
     description:
@@ -68,10 +82,10 @@ function ChallengeCard({ challenge, onOpen }: {
   const href = "#" + route;
   return (
     <article className="card" aria-labelledby={route + "-title"}>
-      <a className="cover" href={href} onClick={onOpen} aria-label={`Open ${title}`}>
-        <img src={image} alt={imageDescription} />
+      <a className={image ? "cover" : "cover cover-tram-driver"} href={href} onClick={onOpen} aria-label={`Open ${title}`}>
+        {image ? <img src={image} alt={imageDescription} /> : <TramFront size={100} aria-hidden="true" />}
         <span className="location">
-          <MapPin size={14} aria-hidden="true" /> Amsterdam, The Netherlands
+          <MapPin size={14} aria-hidden="true" /> {challenge.city ?? "Amsterdam"}, The Netherlands
         </span>
       </a>
       <div className="details">
@@ -200,6 +214,8 @@ export default function App() {
   }, []);
   if (city === "#tram-shelter")
     return <Suspense fallback={<div className="loading" lang="nl">Tramhalte laden…</div>}><Tram entry={tramEntry.current} /></Suspense>;
+  if (city === "#tram-driver")
+    return <Suspense fallback={<div className="loading" lang="nl">Cabine laden…</div>}><TramDriver /></Suspense>;
   if (city === "#navigate-city" || city === "#voice-navigation")
     return (
       <Suspense fallback={<div className="loading">Opening the street…</div>}>
