@@ -1,28 +1,34 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Mic, RotateCcw, Square } from "lucide-react";
-import { checkpoints, checkAnnouncement, direction, line, videoId } from "./route";
+import { ArrowLeft, ArrowRight, Mic, Square } from "lucide-react";
+import { checkAnnouncement, direction, line, videoId } from "./route";
 import { dutchRecognition } from "./speech";
+import { useRidePlayback } from "./youtube";
 import "./tram-driver.css";
 
 export default function TramDriver() {
-  const [position, setPosition] = useState(0);
-  const [replay, setReplay] = useState(0);
-  const checkpoint = checkpoints[position];
-  const clip = new URLSearchParams({
-    start: String(checkpoint.start),
-    end: String(checkpoint.end),
+  const { frame, cue, ready, message } = useRidePlayback();
+  const options = new URLSearchParams({
     autoplay: "1",
-    mute: "1",
     playsinline: "1",
+    enablejsapi: "1",
+    origin: window.location.origin,
   });
-  const watchUrl = `https://www.youtube.com/watch?v=${videoId}&t=${checkpoint.start}s`;
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
   const activeMic = useRef<ReturnType<typeof dutchRecognition>>(undefined);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [micMessage, setMicMessage] = useState("");
   const [manual, setManual] = useState(false);
-  const [results, setResults] = useState<ReturnType<typeof checkAnnouncement>>();
-  const passed = results?.every(({ correct }) => correct);
+  const [feedback, setFeedback] = useState<{
+    cue: typeof cue;
+    results: ReturnType<typeof checkAnnouncement>;
+  }>();
+  const [recordingCue, setRecordingCue] = useState<typeof cue>();
+  const typedCue = useRef<typeof cue>(undefined);
+
+  function assess(announcementCue: typeof cue, words: string) {
+    setFeedback({ cue: announcementCue, results: checkAnnouncement(announcementCue, words) });
+  }
 
   useEffect(() => () => {
     const recognition = activeMic.current;
@@ -31,7 +37,7 @@ export default function TramDriver() {
   }, []);
 
   function startMic() {
-    if (activeMic.current) return;
+    if (!ready || activeMic.current) return;
     const recognition = dutchRecognition();
     if (!recognition) {
       setMicMessage("Deze browser ondersteunt geen spraakherkenning. Je kunt je omroep typen.");
@@ -40,15 +46,21 @@ export default function TramDriver() {
     }
 
     setMicMessage("");
-    setResults(undefined);
+    typedCue.current = undefined;
+    setRecordingCue(cue);
+    let spoken = "";
+    let failed = false;
     activeMic.current = recognition;
     setListening(true);
     recognition.onresult = ({ results }) => {
-      if (activeMic.current === recognition)
-        setTranscript(Array.from(results, (result) => result[0].transcript).join(" "));
+      if (activeMic.current !== recognition) return;
+      const segments = Array.from(results);
+      spoken = segments.filter((result) => result.isFinal).map((result) => result[0].transcript).join(" ");
+      setTranscript(segments.map((result) => result[0].transcript).join(" "));
     };
     recognition.onerror = ({ error }) => {
       if (activeMic.current !== recognition) return;
+      failed = true;
       setMicMessage(error === "no-speech"
         ? "Er is geen spraak herkend. Probeer het nog eens."
         : "Spraakherkenning is niet beschikbaar. Controleer je microfoon of typ je omroep.");
@@ -58,6 +70,10 @@ export default function TramDriver() {
       if (activeMic.current !== recognition) return;
       activeMic.current = undefined;
       setListening(false);
+      if (!failed && spoken.trim()) {
+        setTranscript(spoken);
+        assess(cue, spoken);
+      }
     };
     try {
       recognition.start();
@@ -72,14 +88,7 @@ export default function TramDriver() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (transcript.trim() && !listening) setResults(checkAnnouncement(checkpoint, transcript));
-  }
-
-  function advance() {
-    setPosition((position + 1) % checkpoints.length);
-    setTranscript("");
-    setResults(undefined);
-    setMicMessage("");
+    if (ready && transcript.trim() && !listening) assess(typedCue.current ?? recordingCue ?? cue, transcript);
   }
 
   return (
@@ -88,15 +97,15 @@ export default function TramDriver() {
         <a href="#"><ArrowLeft size={17} /> Reisdagboek</a>
         <div>
           <h1>Trambestuurder</h1>
-          <p>Den Haag · Omroep {position + 1} van {checkpoints.length}</p>
+          <p>Den Haag · Volledige rit</p>
         </div>
       </header>
       <div className="driver-layout">
         <section className="driver-cab" aria-label="Uitzicht en bestuurdersbord">
           <iframe
-            key={`${position}-${replay}`}
-            src={`https://www.youtube-nocookie.com/embed/${videoId}?${clip}`}
-            title={`Cabinerit bij ${checkpoint.stop}`}
+            ref={frame}
+            src={`https://www.youtube-nocookie.com/embed/${videoId}?${options}`}
+            title="Cabinerit van Statenkwartier naar Dorpskade"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             referrerPolicy="strict-origin-when-cross-origin"
             allowFullScreen
@@ -104,67 +113,67 @@ export default function TramDriver() {
           <div className="driver-board" aria-label="Bestuurdersbord">
             <div className="driver-board-route"><strong>Lijn {line}</strong> Richting {direction}</div>
             <div className="driver-board-screen">
-              <small>{checkpoint.phase === "arrival" ? "Aangekomen bij" : "Volgende halte"}</small>
-              <strong>{checkpoint.stop}</strong>
+              <small>{cue.phase === "arrival" ? "Aangekomen bij" : "Volgende halte"}</small>
+              <strong>{cue.stop}</strong>
               <div className="driver-doors">
                 {(["links", "rechts"] as const).map((side) => {
                   const Arrow = side === "links" ? ArrowLeft : ArrowRight;
-                  return <span key={side} className={side === checkpoint.side ? "door-active" : undefined}
-                    aria-label={side === checkpoint.side ? `Deuren gaan open: ${side}` : `Deuren blijven dicht: ${side}`}>
+                  return <span key={side} className={side === cue.side ? "door-active" : undefined}
+                    aria-label={side === cue.side ? `Deuren gaan open: ${side}` : cue.side ? `Deuren blijven dicht: ${side}` : undefined}>
                     <Arrow aria-hidden="true" size={18} /> {side === "links" ? "Links" : "Rechts"}
                   </span>;
                 })}
               </div>
+              {!cue.side && <small>Deurkant onbekend</small>}
             </div>
           </div>
           <div className="driver-video-tools">
-            <button type="button" onClick={() => setReplay(replay + 1)}><RotateCcw size={15} /> Herhaal fragment</button>
+            {message && <span role="status">{message}</span>}
             <a href={watchUrl} target="_blank" rel="noreferrer">Bekijk op YouTube</a>
           </div>
         </section>
 
         <section className="driver-exercise" aria-labelledby="driver-instructions">
           <h2 id="driver-instructions">Neem de omroep over</h2>
-          <p>De automatische omroep is stuk. Bekijk het fragment en spreek de reizigers in het Nederlands toe.</p>
-          <p className="driver-note">Oefenroute. Volg voor de deurkant de verlichte pijl op het bord.</p>
+          <p>De automatische omroep is stuk. Spreek de reizigers in het Nederlands toe terwijl de rit doorgaat.</p>
+          <p className="driver-note">Volg de verlichte pijl als de deurkant op het bord staat.</p>
           <details>
             <summary>Hulpvragen</summary>
             <ul>
               <li>Welke lijn rijdt u?</li>
               <li>In welke richting rijdt u?</li>
-              <li>{checkpoint.phase === "arrival" ? "Bij welke halte zijn we aangekomen?" : "Wat is de volgende halte?"}</li>
-              <li>Aan welke kant gaan de deuren open?</li>
+              <li>{cue.phase === "arrival" ? "Bij welke halte zijn we aangekomen?" : "Wat is de volgende halte?"}</li>
+              {cue.side && <li>Aan welke kant gaan de deuren open?</li>}
             </ul>
           </details>
           <form onSubmit={submit}>
-            <button type="button" className="driver-mic" onClick={listening ? () => activeMic.current?.stop() : startMic}>
+            <button type="button" className="driver-mic" disabled={!ready && !listening} onClick={listening ? () => activeMic.current?.stop() : startMic}>
               {listening ? <><Square size={17} /> Stop opname</> : <><Mic size={17} /> Start microfoon</>}
             </button>
-            <div role="status">{listening ? "Microfoon luistert…" : micMessage}</div>
+            <div role="status">{listening ? `Microfoon luistert · ${recordingCue?.stop}` : micMessage}</div>
             {manual || transcript ? (
               <label>
                 {manual ? "Jouw omroep" : "Herkende omroep"}
                 <textarea rows={4} value={transcript} readOnly={!manual || listening}
                   onChange={(event) => {
-                    setTranscript(event.target.value);
-                    setResults(undefined);
+                    const words = event.target.value;
+                    typedCue.current = words.trim() ? typedCue.current ?? cue : undefined;
+                    setTranscript(words);
                   }} />
               </label>
             ) : null}
             {!manual && !listening && (
               <button type="button" className="driver-text-mode" onClick={() => setManual(true)}>Typ als de microfoon niet werkt</button>
             )}
-            <button type="submit" disabled={listening || !transcript.trim()}>Controleer omroep</button>
+            {manual && <button type="submit" disabled={!ready || listening || !transcript.trim()}>Controleer omroep</button>}
           </form>
-          {results && (
+          {feedback && (
             <div className="driver-feedback" role="status">
-              {passed ? <p>Alle vier de gegevens kloppen.</p> : (
-                <ul>{results.filter(({ correct }) => !correct).map(({ label }) => <li key={label}>{label} nog even controleren.</li>)}</ul>
-              )}
+              <p><strong>{feedback.cue.stop}</strong> · {feedback.results.filter(({ correct }) => correct).length}/{feedback.results.length} goed</p>
+              <ul>{feedback.results.map(({ label, correct }) => (
+                <li key={label}>{label} {correct ? "klopt." : "nog even controleren."}</li>
+              ))}</ul>
             </div>
-          )}
-          {passed && (
-            <button type="button" onClick={advance}>{position + 1 === checkpoints.length ? "Opnieuw oefenen" : "Volgend fragment"}</button>
           )}
         </section>
       </div>
