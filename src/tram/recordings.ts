@@ -1,11 +1,7 @@
 import { shuffledTramTasks } from "./tasks";
 
-const recordings = new Map([
-  ["rijksmuseum", "/tram/audio/rijksmuseum-leda.mp3"],
-]);
-
 export function recordedQuestion(id: string) {
-  return recordings.get(id);
+  return `/tram/audio/${id}-leda.mp3`;
 }
 
 export function playRecording(audio: HTMLAudioElement) {
@@ -19,11 +15,10 @@ export function createTramEntry(fromClick = false) {
   const index = queue.findIndex((task) => task.id === pinned);
   if (index > 0) queue.unshift(...queue.splice(index, 1));
 
-  const id = queue[0].id;
-  const source = recordedQuestion(id);
-  if (!fromClick || !source) return { queue };
+  if (!fromClick) return { queue };
   // Start within the link's click so browsers can authorize audible playback.
-  const audio = new Audio(source);
+  const id = queue[0].id;
+  const audio = new Audio(recordedQuestion(id));
   return { queue, started: { id, audio, result: playRecording(audio) } };
 }
 

@@ -77,9 +77,10 @@ export default function Tram({ entry }: { entry: TramEntry | null }) {
   const [sign, setSign] = useState(0);
   const [stopBoard] = useState(createStopBoard);
   const [error, setError] = useState(false);
-  const [audioStatus, setAudioStatus] = useState<AudioStatus>("idle");
+  const [audioStatus, setAudioStatus] = useState<AudioStatus>("loading");
   const [questionOpen, setQuestionOpen] = useState(true);
   const task = queue[position];
+  const nextTask = queue[position + 1];
   const panel = panels[sign];
 
   function readSign(index: number) {
@@ -121,6 +122,10 @@ export default function Tram({ entry }: { entry: TramEntry | null }) {
       recording.current = null;
     };
   }, [initial, playQuestion]);
+
+  useEffect(() => {
+    if (audioStatus === "idle" && nextTask) recording.current?.preload(nextTask.id);
+  }, [audioStatus, nextTask]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

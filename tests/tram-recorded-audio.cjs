@@ -79,4 +79,49 @@ module.exports = async ({ page, report }) => {
   } finally {
     await autoplay.close();
   }
+
+  const { tramTasks } = await import("../src/tram/tasks.ts");
+  const unpinnedUrl = new URL(pilotUrl);
+  unpinnedUrl.searchParams.delete("tramTask");
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    window.recordedQuestions = [];
+    HTMLMediaElement.prototype.play = function () {
+      const start = play.call(this);
+      if (this.src.includes("/tram/audio/")) {
+        const path = new URL(this.src).pathname;
+        void start.then(() => window.recordedQuestions.push(path), () => {});
+      }
+      return start;
+    };
+  });
+  let liveRequests = 0;
+  await page.route("**/api/voice-session", (route) => {
+    liveRequests += 1;
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(unpinnedUrl.href);
+  await page.getByRole("link", { name: "Open Tram Stop", exact: true }).click();
+  const question = page.locator("#tram-question h2");
+  const played = [];
+  for (let index = 0; index < tramTasks.length; index += 1) {
+    const text = await question.innerText();
+    const task = tramTasks.find((candidate) => candidate.question === text);
+    assert(task && !played.includes(task.id), text);
+    await page.waitForFunction(({ index, path }) => window.recordedQuestions[index] === path, {
+      index, path: `/tram/audio/${task.id}-leda.mp3`,
+    });
+    played.push(task.id);
+    const answer = task.legs.map(({ line, stops, destination }) =>
+      `Tram ${line}: ${stops} ${stops === 1 ? "halte" : "haltes"} naar ${destination}.`).join(" ");
+    await page.getByLabel("Antwoord in het Nederlands").fill(answer);
+    await page.getByRole("button", { name: "Controleer antwoord" }).click();
+    await page.locator(".tram-success").waitFor();
+    const last = index === tramTasks.length - 1;
+    await page.getByRole("button", { name: last ? "Opnieuw spelen" : "Volgende vraag" }).click();
+    await page.waitForFunction((previous) =>
+      document.querySelector("#tram-question h2")?.textContent !== previous, text);
+  }
+  assert.equal(liveRequests, 0);
+  report.shuffledRecordings = played;
 };
