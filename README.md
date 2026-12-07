@@ -125,7 +125,7 @@ A live Chromium/SwiftShader run on seed `1` measured 797 ms from the end of “S
 
 Open the landing page with `?tramTask=rijksmuseum`, then click **Start challenge** on the Tram Stop card to test the pilot recording first. With no parameter, all seven quests shuffle as usual.
 
-The Rijksmuseum file was generated with Gemini 3.8 Flash-Lite TTS using `speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName = "Kore"`. To audition a different voice, use the same question from `src/tram/tasks.ts` in [Google AI Studio’s speech tool](https://aistudio.google.com/generate-speech). Ask for a verbatim reading in Netherlands Dutch at a natural, clear pace for learners. Export the take, encode it as an MP3 and register its path under the task ID in `src/tram/recordings.ts`. Check the recording again if the question text changes.
+The Rijksmuseum file was generated with Gemini 3.8 Flash-Lite TTS using `speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName = "Leda"`. To audition a different voice, use the same question from `src/tram/tasks.ts` in [Google AI Studio’s speech tool](https://aistudio.google.com/generate-speech). Ask for a verbatim reading in Netherlands Dutch at a natural, clear pace for learners. Export the take, encode it as an MP3 and register its path under the task ID in `src/tram/recordings.ts`. Check the recording again if the question text changes.
 
 The browser plays recorded questions directly and requests Gemini Live for questions that still need recordings.
 

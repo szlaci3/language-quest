@@ -1,7 +1,7 @@
 import { shuffledTramTasks } from "./tasks";
 
 const recordings = new Map([
-  ["rijksmuseum", "/tram/audio/rijksmuseum-kore.mp3"],
+  ["rijksmuseum", "/tram/audio/rijksmuseum-leda.mp3"],
 ]);
 
 export function recordedQuestion(id: string) {

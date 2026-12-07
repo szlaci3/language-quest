@@ -16,7 +16,7 @@ module.exports = async ({ page, report }) => {
       }, true);
 
       HTMLMediaElement.prototype.play = function () {
-        if (!this.src.endsWith("/tram/audio/rijksmuseum-kore.mp3")) return play.call(this);
+        if (!this.src.endsWith("/tram/audio/rijksmuseum-leda.mp3")) return play.call(this);
         window.tramAudio.element = this;
         window.tramAudio.calls += 1;
         if (block && window.tramAudio.calls === 1) {
