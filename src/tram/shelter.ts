@@ -90,13 +90,16 @@ export function enterShelter(
 
   const rear = plane(width, height, asset("rear-wall"));
   rear.position.set(0, height / 2, -depth / 2);
-  const sidePanel = asset("side-panel");
-  for (const side of [-1, 1]) {
-    for (const z of [-depth / 4, depth / 4]) {
-      const panel = plane(depth / 2, height, sidePanel);
-      panel.position.set(side * width / 2, height / 2, z);
-      panel.rotation.y = -side * Math.PI / 2;
-    }
+  const sidePanels = [
+    { side: -1, z: depth / 4, poster: "workplace-learning" },
+    { side: -1, z: -depth / 4, poster: "respect-at-school" },
+    { side: 1, z: -depth / 4, poster: "choosing-a-book" },
+    { side: 1, z: depth / 4, poster: "privacy-at-school" },
+  ];
+  for (const { side, z, poster } of sidePanels) {
+    const panel = plane(depth / 2, height, asset(`side-panel-${poster}`));
+    panel.position.set(side * width / 2, height / 2, z);
+    panel.rotation.y = -side * Math.PI / 2;
   }
   const floor = plane(width, depth, asset("floor"), 0xb9ac9f);
   floor.rotation.x = -Math.PI / 2;
