@@ -133,14 +133,14 @@ Tram Stop plays the recordings directly and starts loading the next prompt after
 three-check app 'http://127.0.0.1:5173/' ./tests/tram-recorded-audio.cjs
 ```
 
-## Tram Driver pilot
+## Tram Driver full-ride experiment
 
-Open `/#tram-driver` for three short excerpts from the supplied The Hague ride. The YouTube embed requests muted autoplay with native player controls. If autoplay is blocked, use the player’s Play button. The reference board below the player shows the exercise line, destination, stop and door side. The pilot uses line 17 and mock door-side cues. Confirm the line and platform sides against the footage before publishing it as a faithful route exercise.
+Open `/#tram-driver` for the full The Hague cab ride. The YouTube embed requests autoplay with sound. Use the player's Play button if the browser blocks it. The board follows the YouTube playback clock, including after seeking. At a supplied timestamp it shows the arrival for ten seconds, then switches to the next stop until its timestamp. The terminus stays on the board through the end of the video.
 
-Speak through **Start microfoon**, then use **Controleer omroep** to check the four facts. The pilot uses the browser’s Dutch speech recognition where supported. The browser may send audio to its speech recognition provider. If it is unavailable or permission is denied, learners can type the announcement.
+Use **Start microfoon** to announce a stop while the video keeps running. The app checks the final transcript automatically when the microphone session ends, using the stop and approach or arrival cue shown when recording started. The exercise uses line 17 as a provisional route cue and preserves the three provisional door sides from the pilot. At other stops the door side is unknown and omitted from grading. Supported browsers provide Dutch speech recognition and may send audio to their recognition provider. The typed fallback is available if recognition is unavailable or permission is denied.
 
 ```sh
 three-check app 'http://127.0.0.1:5173/' ./tests/tram-driver.cjs
 ```
 
-The automated scenario substitutes the external player and browser speech recognition events. Check actual YouTube playback and microphone recognition on the deployed HTTPS page.
+The automated scenario substitutes the YouTube playback clock and browser speech recognition events. Check actual YouTube playback with sound and microphone recognition on the deployed HTTPS page.
