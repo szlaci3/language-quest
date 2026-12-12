@@ -52,8 +52,8 @@ const challenges = [
     city: "The Hague",
     description:
       "Take the driver’s seat in The Hague. When the automatic announcements fail, read the board and make the next announcement in Dutch.",
-    image: null,
-    imageDescription: "",
+    image: "/tram-driver.webp",
+    imageDescription: "Driver’s view along grassy tram tracks between brick houses in The Hague",
     features: [
       { icon: TramFront, label: "Transit" },
       { icon: Mic, label: "Speaking exercise" },
@@ -82,8 +82,8 @@ function ChallengeCard({ challenge, onOpen }: {
   const href = "#" + route;
   return (
     <article className="card" aria-labelledby={route + "-title"}>
-      <a className={image ? "cover" : "cover cover-tram-driver"} href={href} onClick={onOpen} aria-label={`Open ${title}`}>
-        {image ? <img src={image} alt={imageDescription} /> : <TramFront size={100} aria-hidden="true" />}
+      <a className="cover" href={href} onClick={onOpen} aria-label={`Open ${title}`}>
+        <img src={image} alt={imageDescription} />
         <span className="location">
           <MapPin size={14} aria-hidden="true" /> {challenge.city ?? "Amsterdam"}, The Netherlands
         </span>
