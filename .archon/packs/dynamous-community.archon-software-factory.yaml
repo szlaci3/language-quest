@@ -1,0 +1,4 @@
+settings:
+  land_gate: policy
+  land_policy: .archon/landing.md
+  validate_command: node --experimental-strip-types tests/layout.mjs
