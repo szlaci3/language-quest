@@ -1,6 +1,6 @@
 # Language Quest
 
-Explore a fictional Amsterdam neighborhood on foot. Choose any of seven Dutch tasks in Navigate City. Walk up to the storefront that answers the prompt. Some tasks give directions, some ask where to buy an item or find a service, and two require stops in order. Each step has its own optional English hint. Completed tasks are marked for the current visit.
+Explore a fictional Amsterdam neighborhood on foot. Choose any of eight Dutch tasks in Navigate City. Walk up to the storefront that answers the prompt. Some tasks give directions, some ask where to buy an item or find a service, and three require stops in order. Each step has its own optional English hint. Completed tasks are marked for the current visit.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ Reload for a new arrangement, or open `/?seed=canal#navigate-city` to share a pa
 - Buildings have a stable lot ID, street ID, footprint, elevation style, optional tenant, front-door approach and a point on the street centerline. Landmarks link a named structure to its building and junction.
 - The route identifies its starting pose, bakery, crossroads and side-street bookshop. Bakery placement is constrained to the approach. The designated bookshop lies on the first left branch. Other everyday clues accept any matching business.
 
-The fixed network contains loops. The generator uses separate seeded streams for architecture, route selection and businesses. The scene renders the same building records used for collision and the seven tasks.
+The fixed network contains loops. The generator uses separate seeded streams for architecture, route selection and businesses. The scene renders the same building records used for collision and the tasks.
 
 Each house and shop image has a fixed frontage and scale wherever it appears. All residential fronts use a 4.90 m frontage and match the Koffiehuis door opening. The opening is measured between the inner jambs and from the sill to the top of the door leaf. Any residential façade can wrap a corner using the same artwork on both walls, oriented so both doors are away from the join. Street blocks pack both sides to their measured widths, with at most one end gap under a metre per block. A red-door house can extend its blank wall at either end of a row to close the gap, while its 4.90 m core and door keep the same scale. The standard extension starts at 20% of the blank wall, and tighter gaps can use a smaller crop. Where a junction has no side street, its houses and the neighboring frontages form one continuous row. Shopfront cornices align at 4.85 m above the street, and the pictured door determines the approach point. For a corner with two image-based walls, open `/?seed=terrace-12#navigate-city` and back up into the nearby intersection.
 

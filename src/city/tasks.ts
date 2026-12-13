@@ -106,4 +106,23 @@ export const tasks: Task[] = [
     ],
     feedback: "Een roman en een bos tulpen. You found both gifts.",
   },
+  {
+    title: "Coffee after repairs",
+    steps: [
+      {
+        dutch: "Je fietslamp is kapot. Waar kun je die laten repareren?",
+        english: "Your bike light is broken. Where can you get it fixed?",
+        target: "bikes",
+      },
+      {
+        dutch:
+          "Je fiets is weer klaar. Waar kun je nu met een vriend koffie drinken?",
+        english:
+          "Your bike is ready again. Where can you have coffee with a friend now?",
+        target: "cafe",
+      },
+    ],
+    feedback:
+      "Eerst de fietsenmaker, dan het koffiehuis. You found both stops in order.",
+  },
 ];

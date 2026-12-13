@@ -1,4 +1,5 @@
 import { targetLanguage } from "./language";
+import { tasks } from "./city/tasks";
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEventHandler } from "react";
 import { createTramEntry, type TramEntry } from "./tram/recordings";
 import {
@@ -28,8 +29,7 @@ const challenges = [
   {
     route: "navigate-city",
     title: "Navigate City",
-    description:
-      "Step into an Amsterdam neighborhood. Read the signs, follow directions, and solve everyday clues across seven Dutch tasks.",
+    description: `Step into an Amsterdam neighborhood. Read the signs, follow directions, and solve everyday clues across ${tasks.length} Dutch tasks.`,
     image: "/amsterdam.webp",
     imageDescription: "Amsterdam townhouses with red doors and a clock tower down the street",
     features: wayfinding,
