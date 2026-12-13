@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const streetDriver = require("./street-driver.cjs");
 module.exports = async ({ page, report, checkRenderer }) => {
   await page.setViewportSize({ width: 560, height: 400 });
+  await page.getByText("across 8 Dutch tasks.").waitFor();
   await page.getByRole("link", { name: "Start challenge: Navigate City" }).click();
   const { city, pose, canvas, walk, visit, node, itinerary, reset } =
     await streetDriver(page);
@@ -27,7 +28,25 @@ module.exports = async ({ page, report, checkRenderer }) => {
       (book.streetPoint.z - junction.z) * right.z <
       0,
   );
-  assert.equal(await picker.locator("option").count(), 7);
+  const titles = [
+    "1. First stop",
+    "2. Read the signs",
+    "3. Take a left",
+    "4. Breakfast errand",
+    "5. A flat tire",
+    "6. A warm drink",
+    "7. Two presents",
+    "8. Coffee after repairs",
+  ];
+  assert.deepEqual(await picker.locator("option").allTextContents(), titles);
+  const selected = picker.locator("option:checked");
+  const success = page.getByText("Goed gedaan!");
+  const next = page.getByRole("button", { name: "Next task" });
+  async function checkErrandStep(step) {
+    await page.getByText(`Step ${step} of 2`).waitFor();
+    assert.equal(await selected.innerText(), titles[7]);
+    assert.equal(await success.count(), 0);
+  }
   async function corner(side) {
     const at = (t) => ({
       x: junction.x + side * 4.7 * right.x + t * dx,
@@ -42,10 +61,17 @@ module.exports = async ({ page, report, checkRenderer }) => {
     await page.getByRole("button", { name: "Show English hint" }).click();
     await page.getByText(text, { exact: true }).waitFor();
   }
+  await picker.selectOption("7");
+  await reset();
+  await checkErrandStep(1);
+  await page
+    .getByText("Je fietslamp is kapot. Waar kun je die laten repareren?", { exact: true })
+    .waitFor();
+  await hint("Your bike light is broken. Where can you get it fixed?");
   await picker.selectOption("2");
   await corner(1);
   await picker.selectOption("0");
-  for (const [i, shops] of [
+  const routes = [
     ["bakery"],
     ["florist"],
     [],
@@ -53,7 +79,9 @@ module.exports = async ({ page, report, checkRenderer }) => {
     ["bikes"],
     ["cafe"],
     ["bookshop", "florist"],
-  ].entries()) {
+    ["bikes", "cafe"],
+  ];
+  for (const [i, shops] of routes.entries()) {
     await reset();
     assert.equal(await picker.inputValue(), String(i));
     let fromStreet = spawn.street;
@@ -75,7 +103,7 @@ module.exports = async ({ page, report, checkRenderer }) => {
         assert.equal(await page.getByText("Goed gedaan!").count(), 0);
       }
     }
-    for (const shop of shops) {
+    async function visitNearest(shop) {
       const p = await pose();
       const options = city.buildings
         .filter((b) => b.shop === shop)
@@ -86,14 +114,37 @@ module.exports = async ({ page, report, checkRenderer }) => {
         );
       await visit(options[0], fromStreet);
       fromStreet = options[0].street;
+    }
+    if (i === 7) {
+      await visitNearest("cafe");
+      await checkErrandStep(1);
+      await hint("Your bike light is broken. Where can you get it fixed?");
+    }
+    for (const shop of shops) {
+      await visitNearest(shop);
       if (i === 6 && shop === "bookshop")
         await page.getByText("Step 2 of 2").waitFor();
+      if (i === 7 && shop === "bikes") {
+        await checkErrandStep(2);
+        await page
+          .getByText("Je fiets is weer klaar. Waar kun je nu met een vriend koffie drinken?", { exact: true })
+          .waitFor();
+        const english = "Your bike is ready again. Where can you have coffee with a friend now?";
+        assert.equal(await page.getByText(english).count(), 0);
+        await hint(english);
+      }
     }
-    await page.getByText("Goed gedaan!").waitFor();
-    await page.getByText(i + 1 + " of 7 tasks complete").waitFor();
-    report.completed.push(await picker.locator("option:checked").innerText());
-    if (i < 6) await page.getByRole("button", { name: "Next task" }).click();
+    await success.waitFor();
+    await page.getByText(`${i + 1} of ${routes.length} tasks complete`).waitFor();
+    const completed = await selected.innerText();
+    assert.equal(completed, titles[i] + " ✓");
+    report.completed.push(completed);
+    if (i + 1 < routes.length) await next.click();
   }
+  await page
+    .getByText("Eerst de fietsenmaker, dan het koffiehuis. You found both stops in order.", { exact: true })
+    .waitFor();
+  assert.equal(await next.count(), 0);
   await page.getByRole("button", { name: "Walk again" }).click();
   await reset();
   assert.deepEqual(JSON.parse(await canvas.getAttribute("data-city")), city);
